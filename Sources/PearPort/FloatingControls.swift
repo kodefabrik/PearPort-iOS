@@ -25,7 +25,7 @@ struct FloatingControls: View {
                     if let place = simulator.place, !isInCard {
                         Group {
                             if player.state == .idle {
-                                StatusIsland(place: place, simulator: simulator) {
+                                StatusIsland(place: place, simulator: simulator, planner: planner, player: player) {
                                     if !planner.isOpen { map.select(place) }
                                     map.show(place.coordinate)
                                 }
@@ -113,6 +113,8 @@ struct FloatingControls: View {
 private struct StatusIsland: View {
     let place: Place
     let simulator: Simulator
+    let planner: RoutePlanner
+    let player: RoutePlayer
     let show: () -> Void
 
     var body: some View {
@@ -131,16 +133,25 @@ private struct StatusIsland: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Location is set to \(place.label)")
 
-            Button("Stop") { Task { await simulator.stop() } }
-                .font(.subheadline.weight(.semibold))
-                .buttonStyle(.borderedProminent)
+            stop
                 .buttonBorderShape(.capsule)
-                .tint(.red)
                 .disabled(simulator.activity != nil)
         }
         .padding(.leading, 16)
         .padding(.trailing, 7)
         .glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    /// At the end of a trip, there are the same two choices as on the way.
+    @ViewBuilder private var stop: some View {
+        let label = Text("Stop").font(.subheadline.weight(.semibold))
+        if player.playback != nil {
+            EndMenu(planner: planner, player: player, simulator: simulator) { label }
+        } else {
+            Button { Task { await simulator.stop() } } label: { label }
+                .buttonStyle(.borderedProminent)
+                .tint(.red)
+        }
     }
 }
 

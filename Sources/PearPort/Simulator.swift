@@ -146,6 +146,8 @@ final class Simulator: NSObject {
     func arrive(at position: Route.Position) {
         guard place != nil, !isChanging else { return }
         let here = Place(position.coordinate.onMap)
+        // Already there, and its name is known.
+        guard !here.isSamePoint(as: place) else { return }
         (place, confirmed, wanted) = (here, here, here)
         Task {
             let found = await here.lookedUp()
