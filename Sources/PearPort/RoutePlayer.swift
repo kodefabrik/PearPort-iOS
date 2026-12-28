@@ -20,11 +20,11 @@ final class RoutePlayer {
     }
 
     /// Starts a route, or goes on after a pause or after the end.
-    func play(_ route: Route, speed: Double, repeats: Bool) async {
+    func play(_ route: Route, wayBack: Route?, speed: Double, repeats: Bool) async {
         guard state != .playing else { return }
         if playback?.route != route { playback = Playback(route: route, speed: speed, repeats: repeats) }
+        change(wayBack: wayBack, speed: speed, repeats: repeats)
         playback?.restart()
-        change(speed: speed, repeats: repeats)
         guard let start = playback?.position else { return }
 
         // Setting the location switches automation on if that is needed. Steps don't.
@@ -43,6 +43,14 @@ final class RoutePlayer {
         Log.write("Route paused")
     }
 
+    /// Ends the route and stays there.
+    func stay() {
+        let position = playback?.position
+        reset()
+        if let position { simulator.arrive(at: position) }
+        Log.write("Route ended")
+    }
+
     /// Forgets the route. The location stays unless the simulator is stopped, too.
     func reset() {
         run = nil
@@ -50,7 +58,9 @@ final class RoutePlayer {
         playback = nil
     }
 
-    func change(speed: Double, repeats: Bool) {
+    func change(wayBack: Route?, speed: Double, repeats: Bool) {
+        guard let route = playback?.route else { return }
+        playback?.wayBack = wayBack ?? route.reversed
         playback?.speed = speed
         playback?.repeats = repeats
     }
@@ -80,9 +90,11 @@ final class RoutePlayer {
                 return
             }
             guard self.run == run else { return }
-            // The speed can have changed during the step.
+            // These can have changed during the step.
             if let current = self.playback {
-                (playback.speed, playback.repeats) = (current.speed, current.repeats)
+                playback.wayBack = current.wayBack
+                playback.speed = current.speed
+                playback.repeats = current.repeats
             }
             self.playback = playback
             if playback.isFinished {

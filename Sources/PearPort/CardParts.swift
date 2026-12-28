@@ -89,7 +89,7 @@ struct ActionTile: View {
                     if activity == nil {
                         Image(systemName: systemImage).font(.system(size: 17, weight: .semibold))
                     } else {
-                        ProgressView().controlSize(.small).tint(.white)
+                        ProgressView().controlSize(.small).tint(isMain ? .white : color)
                     }
                 }
                 .frame(height: 20)

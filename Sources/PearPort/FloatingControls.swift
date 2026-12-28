@@ -52,7 +52,7 @@ struct FloatingControls: View {
 
     private var mapButtons: some View {
         VStack(spacing: 0) {
-            if planner.isOpen, player.state == .idle, !planner.isEmpty {
+            if planner.isOpen, player.state == .idle, planner.start != nil {
                 Button { planner.undo() } label: { icon("arrow.uturn.backward") }
                     .accessibilityLabel("Remove Last Point")
             }
@@ -78,7 +78,7 @@ struct FloatingControls: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
-        .animation(.smooth(duration: 0.25), value: planner.isEmpty)
+        .animation(.smooth(duration: 0.25), value: planner.start == nil)
     }
 
     private func icon(_ name: String) -> some View {
@@ -143,7 +143,10 @@ private struct RouteIsland: View {
                 if player.state == .playing {
                     player.pause()
                 } else if let route = planner.route {
-                    Task { await player.play(route, speed: planner.speed, repeats: planner.repeats) }
+                    Task {
+                        await player.play(
+                            route, wayBack: planner.wayBack, speed: planner.speed, repeats: planner.repeats)
+                    }
                 }
             } label: {
                 Image(systemName: player.state == .playing ? "pause.fill" : "play.fill")

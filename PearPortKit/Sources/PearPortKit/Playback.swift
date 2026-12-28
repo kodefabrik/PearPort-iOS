@@ -1,66 +1,76 @@
 /// Moves along a route. It doesn't know about time itself, but is told how much passed.
 public struct Playback: Equatable, Sendable {
     public let route: Route
+    /// The way back to the start. With a car, that isn't always the same line, because of
+    /// one-way streets. A change counts from the next time it turns.
+    public var wayBack: Route
     /// In meters per second. Can change on the way.
     public var speed: Double
     /// Goes round a loop again, or there and back on any other route.
     public var repeats: Bool
-
-    /// From the start of the route, also on the way back.
-    private var distance = 0.0
-    private var isForward = true
     public private(set) var isFinished = false
 
-    public init(route: Route, speed: Double, repeats: Bool) {
+    /// The line it is on: the route or the way back.
+    private var current: Route
+    private var isGoingBack = false
+    private var distance = 0.0
+
+    public init(route: Route, wayBack: Route? = nil, speed: Double, repeats: Bool) {
         self.route = route
+        self.wayBack = wayBack ?? route.reversed
         self.speed = speed
         self.repeats = repeats
+        current = route
     }
 
-    public var position: Route.Position {
-        let position = route.position(at: distance)
-        guard !isForward else { return position }
-        return .init(
-            coordinate: position.coordinate,
-            course: (position.course + 180).truncatingRemainder(dividingBy: 360))
-    }
+    public var position: Route.Position { current.position(at: distance) }
 
-    /// The meters to the end, in the current direction.
-    public var remaining: Double { isForward ? route.length - distance : distance }
+    /// The meters to the end, or until it turns or goes round again.
+    public var remaining: Double { current.length - distance }
 
-    public var progress: Double { 1 - remaining / route.length }
+    public var progress: Double { distance / current.length }
 
     public mutating func advance(by seconds: Double) {
         guard !isFinished else { return }
         var way = max(speed * seconds, 0)
         guard way >= remaining else {
-            distance += isForward ? way : -way
+            distance += way
             return
         }
         guard repeats else {
-            distance = isForward ? route.length : 0
+            distance = current.length
             isFinished = true
             return
         }
         // What is left after the end. A very short route can be passed several times.
         way -= remaining
-        if route.isLoop {
-            distance = way.truncatingRemainder(dividingBy: route.length)
+        if let start = route.loopStart {
+            distance = start + way.truncatingRemainder(dividingBy: route.length - start)
         } else {
-            way = way.truncatingRemainder(dividingBy: 2 * route.length)
-            isForward.toggle()
-            if way >= route.length {
-                isForward.toggle()
-                way -= route.length
+            turn()
+            way = way.truncatingRemainder(dividingBy: route.length + wayBack.length)
+            while way >= current.length {
+                way -= current.length
+                turn()
             }
-            distance = isForward ? way : route.length - way
+            distance = way
         }
     }
 
-    /// Starts again after the end: from the start of a loop, or back on any other route.
+    /// Goes on after the end: round a loop again, or back on any other route.
     public mutating func restart() {
         guard isFinished else { return }
         isFinished = false
-        if route.isLoop { distance = 0 } else { isForward.toggle() }
+        if let start = route.loopStart {
+            distance = start
+        } else {
+            turn()
+            distance = 0
+        }
+    }
+
+    private mutating func turn() {
+        isGoingBack.toggle()
+        current = isGoingBack ? wayBack : route
     }
 }

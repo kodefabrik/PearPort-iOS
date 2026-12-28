@@ -8,6 +8,7 @@ struct RouteCard: View {
     let player: RoutePlayer
     let simulator: Simulator
 
+    @State private var isPreparing = false
     @State private var isTypingSpeed = false
     @State private var speedText = ""
 
@@ -73,11 +74,11 @@ struct RouteCard: View {
 
     private var subtitle: String {
         if isActive, let playback = player.playback {
-            let state = player.state == .paused ? "Paused, " : ""
-            return state + "\(RouteText.describe(playback.remaining, speed: playback.speed)) left"
+            let left = RouteText.describe(playback.remaining, speed: playback.speed)
+            return player.state == .paused ? "Paused, \(left) left" : "\(left) left"
         }
         if planner.isSearching { return "Finding the way" }
-        if planner.isEmpty { return "Tap the map to set the start" }
+        if planner.start == nil { return "Tap the map to set the start" }
         guard let route = planner.route else { return "Tap the map to add points" }
         return RouteText.describe(route.length, speed: planner.speed)
     }
@@ -89,17 +90,67 @@ struct RouteCard: View {
             if player.state == .playing {
                 ActionTile("Pause", systemImage: "pause.fill") { player.pause() }
             } else {
-                ActionTile(startTitle, systemImage: "play.fill", activity: simulator.activity) {
-                    guard let route = planner.route else { return }
-                    await player.play(route, speed: planner.speed, repeats: planner.repeats)
-                }
-                .disabled(planner.route == nil)
+                ActionTile(
+                    startTitle, systemImage: "play.fill",
+                    activity: isPreparing ? "Preparing" : simulator.activity
+                ) { await play() }
+                .disabled(planner.route == nil && !isPreparing)
             }
             if isActive {
+                ActionTile("Stay Here", systemImage: "mappin.and.ellipse", isMain: false) {
+                    player.stay()
+                    await updateOrigin()
+                }
                 ActionTile("Stop", systemImage: "stop.fill", color: .red) {
                     player.reset()
                     await simulator.stop()
                 }
+            }
+        }
+    }
+
+    private func play() async {
+        if player.playback?.route != planner.route {
+            isPreparing = true
+            defer { isPreparing = false }
+            guard await updateOrigin() else {
+                simulator.problem = .unknownLocation
+                return
+            }
+            // The way from a new origin takes a moment to find.
+            while planner.isSearching { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+        guard let route = planner.route else { return }
+        await player.play(
+            route, wayBack: planner.wayBack, speed: planner.speed, repeats: planner.repeats)
+    }
+
+    /// Lets the route begin at the current location if it changed in the meantime. Returns
+    /// false if that location is unknown.
+    @discardableResult
+    private func updateOrigin() async -> Bool {
+        guard planner.hasOrigin else { return true }
+        let here = await simulator.whereabouts()
+        // Closed or changed in the meantime.
+        guard planner.hasOrigin, let start = planner.start else { return true }
+        guard let here else { return false }
+        if here.distance(to: start) > 50 { planner.setOrigin(here) }
+        return true
+    }
+
+    private var hasOrigin: Binding<Bool> {
+        Binding {
+            planner.hasOrigin
+        } set: { isOn in
+            guard isOn else { return planner.setOrigin(nil) }
+            isPreparing = true
+            Task {
+                defer { isPreparing = false }
+                let here = await simulator.whereabouts()
+                // Closed in the meantime.
+                guard planner.isOpen else { return }
+                planner.setOrigin(here)
+                if here == nil { simulator.problem = .unknownLocation }
             }
         }
     }
@@ -118,9 +169,11 @@ struct RouteCard: View {
                 SpeedTile(
                     symbol: travel.symbol, text: RouteText.speed(travel.kilometersPerHour),
                     isSelected: planner.customSpeed == nil && planner.travel == travel
-                ) { planner.travel = travel }
+                ) {
+                    // On the way, only the speed changes.
+                    planner.choose(travel, keepsRoute: isActive)
+                }
                 .accessibilityLabel(travel.rawValue.capitalized)
-                .disabled(isActive && planner.needsOtherRoads(for: travel))
             }
             SpeedTile(
                 symbol: "speedometer", text: planner.customSpeed.map(RouteText.speed) ?? "Custom",
@@ -143,13 +196,20 @@ struct RouteCard: View {
 
     private var options: some View {
         VStack(spacing: 0) {
+            Toggle(isOn: hasOrigin) {
+                Text("From My Location")
+                Text(planner.hasOrigin ? "Travels to the first point" : "Jumps to the first point")
+            }
+            .padding(.vertical, 10)
+            .disabled(isActive || isPreparing)
+            Divider()
             Toggle("Follow Roads", isOn: $planner.followsRoads)
-                .padding(.vertical, 10)
+                .padding(.vertical, 12)
                 .disabled(isActive)
             Divider()
             Toggle(isOn: $planner.repeats) {
                 Text("Repeat")
-                Text(planner.route?.isLoop == true ? "Goes round again" : "Goes there and back")
+                Text(planner.route?.isLoop == true ? "Goes round the loop" : "Goes there and back")
             }
             .padding(.vertical, 10)
         }
@@ -164,12 +224,15 @@ struct RouteCard: View {
                      systemImage: "exclamationmark.triangle")
             }
             if isActive {
+                Hint("Stay Here ends the route and keeps the location. Stop brings the real location back.",
+                     systemImage: "mappin.and.ellipse")
                 Hint("The text about automation stays while the route is moving. Holding both volume "
                         + "buttons hides it and pauses the route.", systemImage: "eye.slash")
                 Hint("Keep PearPort open in the background. Swiping it away brings the real location back.",
                      systemImage: "rectangle.stack")
-            } else if planner.legs.count > 1, planner.route?.isLoop == false {
-                Hint("Tap the first point to close the route to a loop.", systemImage: "arrow.triangle.2.circlepath")
+            } else if planner.route?.isLoop == false {
+                Hint("For a loop, tap one of the earlier points. With Repeat, it goes round from there "
+                        + "without end.", systemImage: "arrow.triangle.2.circlepath")
             }
         }
     }
@@ -180,8 +243,6 @@ private struct SpeedTile: View {
     let text: String
     let isSelected: Bool
     let select: () -> Void
-
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: select) {
@@ -203,7 +264,6 @@ private struct SpeedTile: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.4)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

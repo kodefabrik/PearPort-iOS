@@ -62,16 +62,21 @@ private struct RouteChanges: ViewModifier {
             .onChange(of: planner.legs, draw)
             .onChange(of: planner.speed) { updatePlayer() }
             .onChange(of: planner.repeats) { updatePlayer() }
-            .onChange(of: simulator.place == nil) { _, isGone in if isGone { player.reset() } }
+            .onChange(of: planner.wayBack) { updatePlayer() }
+            .onChange(of: simulator.place == nil) { _, isGone in
+                guard isGone else { return }
+                player.reset()
+                map.forgetReportedLocation()
+            }
             .sensoryFeedback(.selection, trigger: planner.legs.count)
     }
 
     private func draw() {
-        map.draw(planner.legs, from: planner.start, isLoop: planner.route?.isLoop == true)
+        map.draw(planner.legs, from: planner.start, loopLeg: planner.loopLeg)
     }
 
     private func updatePlayer() {
-        player.change(speed: planner.speed, repeats: planner.repeats)
+        player.change(wayBack: planner.wayBack, speed: planner.speed, repeats: planner.repeats)
     }
 }
 

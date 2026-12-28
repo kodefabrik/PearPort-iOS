@@ -11,27 +11,30 @@ final class RoutePlanner {
         let start: Coordinate
         let end: Coordinate
         var path: [Coordinate]
+        /// Its own way back, if one-way streets can make it different.
+        fileprivate(set) var wayBack: [Coordinate]?
         /// From a file, so that it stays the way it is.
         var isFixed = false
-        /// The search for a way along roads, while it is running.
-        fileprivate(set) var search: UUID?
+        fileprivate(set) var isSearching = false
         fileprivate(set) var hasNoRoad = false
-        var isSearching: Bool { search != nil }
+        /// The roads it was searched for, and the search that may change it.
+        fileprivate var roads: [MKDirectionsTransportType] = []
+        fileprivate var search: UUID?
     }
 
     private(set) var isOpen = false
     private(set) var start: Coordinate?
     private(set) var legs: [Leg] = []
+    /// Whether the route begins where the iPhone was, and not at the first point.
+    private(set) var hasOrigin = false
     /// The whole line, once every part of it is found.
     private(set) var route: Route?
+    /// Nil if it is the same line in the other direction.
+    private(set) var wayBack: Route?
+    /// The part of the route where the loop begins.
+    private(set) var loopLeg: Int?
 
-    var travel: Travel {
-        didSet {
-            customSpeed = nil
-            save(travel.rawValue, "travel")
-            if transport(for: travel) != transport(for: oldValue) { findRoads() }
-        }
-    }
+    private(set) var travel: Travel
     /// In kilometers per hour. Replaces the usual speed for the way of travelling.
     var customSpeed: Double? { didSet { save(customSpeed, "customSpeed") } }
     var followsRoads: Bool {
@@ -44,7 +47,7 @@ final class RoutePlanner {
 
     var isSearching: Bool { legs.contains(where: \.isSearching) }
     var hasMissingRoad: Bool { legs.contains(where: \.hasNoRoad) }
-    var isEmpty: Bool { start == nil }
+    var stops: [Coordinate] { [start].compactMap(\.self) + legs.map(\.end) }
     /// In meters per second.
     var speed: Double { (customSpeed ?? travel.kilometersPerHour) / 3.6 }
 
@@ -56,10 +59,9 @@ final class RoutePlanner {
         repeats = saved.bool(forKey: "repeats")
     }
 
-    func open(with points: [Coordinate] = []) {
+    func open() {
         clear()
         isOpen = true
-        points.forEach(add)
     }
 
     func open(_ file: URL) throws {
@@ -79,9 +81,13 @@ final class RoutePlanner {
     }
 
     private func clear() {
-        (start, legs, route) = (nil, [], nil)
+        (start, legs, hasOrigin) = (nil, [], false)
+        join()
     }
 
+    // MARK: Points
+
+    /// Adds a point. If it is one of the earlier points, the route becomes a loop there.
     func add(_ point: Coordinate) {
         guard let last = legs.last?.end ?? start else {
             start = point
@@ -89,66 +95,116 @@ final class RoutePlanner {
         }
         guard point != last else { return }
         legs.append(Leg(start: last, end: point, path: [last, point]))
-        findRoad(for: legs.count - 1)
-        join()
+        findRoads()
     }
 
     func undo() {
-        if legs.popLast() == nil { start = nil }
+        if legs.popLast() == nil { (start, hasOrigin) = (nil, false) }
         join()
     }
 
+    /// Lets the route begin at this location, or at the first point without one.
+    func setOrigin(_ origin: Coordinate?) {
+        if hasOrigin {
+            start = legs.isEmpty ? nil : legs.removeFirst().end
+            hasOrigin = false
+        }
+        if let origin {
+            if let first = start {
+                // Already there.
+                guard origin.distance(to: first) > 20 else { return join() }
+                legs.insert(Leg(start: origin, end: first, path: [origin, first]), at: 0)
+            }
+            start = origin
+            hasOrigin = true
+        }
+        findRoads()
+    }
+
     private func join() {
-        route = isSearching ? nil : Route(legs.flatMap(\.path))
+        guard !isSearching else {
+            (route, wayBack, loopLeg) = (nil, nil, nil)
+            return
+        }
+        // Where the line enters the loop: the leg, and the point on the line.
+        var loop: (leg: Int, point: Int)?
+        if let last = legs.last {
+            if last.isFixed {
+                loop = Route.loop(in: last.path).map { (legs.count - 1, pointCount(before: legs.count - 1) + $0) }
+            } else if let stop = stops.dropLast().firstIndex(of: last.end) {
+                loop = (stop, pointCount(before: stop))
+            }
+        }
+        route = Route(legs.flatMap(\.path), loop: loop?.point)
+        loopLeg = route?.isLoop == true ? loop?.leg ?? 0 : nil
+        let hasWayBack = legs.contains { $0.wayBack != nil }
+        wayBack = hasWayBack ? Route(legs.reversed().flatMap { $0.wayBack ?? $0.path.reversed() }) : nil
+    }
+
+    private func pointCount(before leg: Int) -> Int {
+        legs.prefix(leg).reduce(0) { $0 + $1.path.count }
     }
 
     // MARK: Roads
 
+    /// Changes the speed, and the roads that go with it unless the route must stay.
+    func choose(_ travel: Travel, keepsRoute: Bool) {
+        self.travel = travel
+        customSpeed = nil
+        save(travel.rawValue, "travel")
+        if !keepsRoute { findRoads() }
+    }
+
+    /// Searches for the parts that don't have the right roads yet.
     private func findRoads() {
-        legs.indices.forEach(findRoad)
+        let roads = followsRoads ? travel.roads : []
+        for index in legs.indices where !legs[index].isFixed && legs[index].roads != roads {
+            legs[index].roads = roads
+            legs[index].path = [legs[index].start, legs[index].end]
+            legs[index].wayBack = nil
+            legs[index].hasNoRoad = false
+            legs[index].isSearching = !roads.isEmpty
+            legs[index].search = roads.isEmpty ? nil : UUID()
+            if let search = legs[index].search { findRoad(for: legs[index], search) }
+        }
         join()
     }
 
-    private func findRoad(for index: Int) {
-        guard !legs[index].isFixed else { return }
-        let leg = legs[index]
-        legs[index].path = [leg.start, leg.end]
-        legs[index].hasNoRoad = false
-        legs[index].search = nil
-        guard followsRoads else { return }
-
-        let search = UUID()
-        legs[index].search = search
-        let request = MKDirections.Request()
-        request.source = MKMapItem(location: leg.start.location, address: nil)
-        request.destination = MKMapItem(location: leg.end.location, address: nil)
-        request.transportType = transport(for: travel)
+    private func findRoad(for leg: Leg, _ search: UUID) {
+        let hasOneWayStreets = travel == .ride || travel == .drive
         Task {
-            let found = try? await MKDirections(request: request).calculate().routes.first
-            // The part can be gone by now, or be searched again for another way of travelling.
-            guard let index = legs.firstIndex(where: { $0.search == search }) else { return }
-            legs[index].search = nil
-            if let found, found.polyline.pointCount > 1 {
-                legs[index].path = found.polyline.coordinates
-            } else {
-                legs[index].hasNoRoad = true
+            let path = await Self.directions(from: leg.start, to: leg.end, on: leg.roads)
+            update(search) {
+                $0.isSearching = false
+                $0.hasNoRoad = path == nil
+                if let path { $0.path = path }
             }
-            join()
+            guard path != nil, hasOneWayStreets else { return }
+            let wayBack = await Self.directions(from: leg.end, to: leg.start, on: leg.roads)
+            update(search) { $0.wayBack = wayBack }
         }
     }
 
-    /// Whether the route would change with this way of travelling.
-    func needsOtherRoads(for travel: Travel) -> Bool {
-        followsRoads && transport(for: travel) != transport(for: self.travel)
-            && !legs.allSatisfy(\.isFixed)
+    /// Changes a part, unless it is gone by now or was searched again.
+    private func update(_ search: UUID, _ change: (inout Leg) -> Void) {
+        guard let index = legs.firstIndex(where: { $0.search == search }) else { return }
+        change(&legs[index])
+        join()
     }
 
-    private func transport(for travel: Travel) -> MKDirectionsTransportType {
-        switch travel {
-        case .walk, .run: .walking
-        case .ride: .cycling
-        case .drive: .automobile
+    /// Asks Apple Maps. Tries the next kind of road if there is no way on the first.
+    private static func directions(
+        from start: Coordinate, to end: Coordinate, on roads: [MKDirectionsTransportType]
+    ) async -> [Coordinate]? {
+        for kind in roads {
+            let request = MKDirections.Request()
+            request.source = MKMapItem(location: start.location, address: nil)
+            request.destination = MKMapItem(location: end.location, address: nil)
+            request.transportType = kind
+            let line = try? await MKDirections(request: request).calculate().routes.first?.polyline
+            if let line, line.pointCount > 1 { return line.coordinates }
         }
+        return nil
     }
 
     private func save(_ value: Any?, _ key: String) {
@@ -156,8 +212,19 @@ final class RoutePlanner {
     }
 }
 
+extension Travel {
+    /// Cycling directions don't exist everywhere, so paths are the second choice.
+    fileprivate var roads: [MKDirectionsTransportType] {
+        switch self {
+        case .walk, .run: [.walking]
+        case .ride: [.cycling, .walking]
+        case .drive: [.automobile]
+        }
+    }
+}
+
 extension Coordinate {
-    fileprivate var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
+    var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
 }
 
 extension MKPolyline {

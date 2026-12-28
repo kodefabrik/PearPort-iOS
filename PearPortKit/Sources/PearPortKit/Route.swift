@@ -8,30 +8,55 @@ public struct Route: Equatable, Sendable {
 
     /// Without points that repeat the one before.
     public let points: [Coordinate]
-    /// Whether the end meets the start, so that it can be repeated without turning back.
-    public let isLoop: Bool
+    /// Where a loop begins, in meters from the start. The part before it is the way to the
+    /// loop. Nil if the end doesn't meet the route anywhere.
+    public let loopStart: Double?
     /// How far each point is from the start, in meters.
     private let distances: [Double]
 
     public var length: Double { distances.last! }
+    public var isLoop: Bool { loopStart != nil }
 
     /// Returns nil if there is nothing to move along.
-    public init?(_ line: [Coordinate]) {
+    ///
+    /// The end is connected to the point with the index `loop`. Without one, it is
+    /// connected to the start if it is close to it.
+    public init?(_ line: [Coordinate], loop: Int? = nil) {
         var points: [Coordinate] = []
-        for point in line where point != points.last { points.append(point) }
+        var loopPoint: Int?
+        for (index, point) in line.enumerated() {
+            if point != points.last { points.append(point) }
+            if index == loop { loopPoint = points.count - 1 }
+        }
         guard points.count > 1 else { return nil }
 
-        let gap = points.last!.distance(to: points[0])
-        // The same 30 meters as in PearPort for the desktop. Three sides make a loop.
-        isLoop = points.count > 3 && gap < 30
-        if isLoop, gap > 0 { points.append(points[0]) }
-
-        self.points = points
-        distances = zip(points, points.dropFirst()).reduce(into: [0]) { distances, side in
+        if loopPoint == nil, Self.endMeetsStart(points) { loopPoint = 0 }
+        if let loopPoint, points.last != points[loopPoint] { points.append(points[loopPoint]) }
+        let distances = zip(points, points.dropFirst()).reduce(into: [0.0]) { distances, side in
             distances.append(distances.last! + side.0.distance(to: side.1))
         }
-        guard length > 0 else { return nil }
+        guard let length = distances.last, length > 0 else { return nil }
+
+        self.points = points
+        self.distances = distances
+        // Without a length, there is nothing to go round.
+        loopStart = loopPoint.map { distances[$0] }.flatMap { $0 < length ? $0 : nil }
     }
+
+    /// The same 30 meters as in PearPort for the desktop. It takes three sides to go round.
+    private static func endMeetsStart(_ points: [Coordinate]) -> Bool {
+        points.count > 3 && points.last!.distance(to: points[0]) < 30
+    }
+
+    /// Finds the point where a loop begins in a line from a file.
+    public static func loop(in line: [Coordinate]) -> Int? {
+        guard let last = line.last else { return nil }
+        if let index = line.dropLast(3).firstIndex(of: last) { return index }
+        return endMeetsStart(line) ? 0 : nil
+    }
+
+    /// The same line in the other direction.
+    public var reversed: Route { Route(points.reversed()) ?? self }
 
     /// Where someone is after some meters.
     public func position(at distance: Double) -> Position {

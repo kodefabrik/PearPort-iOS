@@ -1,4 +1,4 @@
-import MapKit
+import PearPortKit
 import SwiftUI
 
 /// A selected place, laid out like the one in Apple Maps, with the button that moves
@@ -7,13 +7,15 @@ struct PlaceCard: View {
     let place: Place
     let map: MapController
     let simulator: Simulator
-    let startRoute: () -> Void
+    let startRoute: () async -> Void
+
+    @State private var isLocating = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 actions
-                if isSet { hints }
+                hints
                 details
             }
             .padding(.horizontal, 16)
@@ -40,10 +42,9 @@ struct PlaceCard: View {
 
     private var subtitle: String? {
         if isSet { return "Location of this iPhone" }
-        guard let reported = map.reportedLocation else { return nil }
-        let place = CLLocation(latitude: place.latitude, longitude: place.longitude)
-        let distance = Measurement(value: reported.distance(from: place), unit: UnitLength.meters)
-        // Right after Stop, iOS still reports the place itself for a moment.
+        guard let here = simulator.place?.coordinate ?? simulator.realLocation?.coordinate else { return nil }
+        let meters = Coordinate(here).distance(to: Coordinate(place.coordinate))
+        let distance = Measurement(value: meters, unit: UnitLength.meters)
         guard distance.value > 20 else { return nil }
         return "\(distance.formatted(.measurement(width: .abbreviated, usage: .road))) away"
     }
@@ -60,20 +61,29 @@ struct PlaceCard: View {
                 }
             }
             ActionTile(
-                "Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill", isMain: false
-            ) { startRoute() }
+                "Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill", isMain: false,
+                activity: isLocating ? "Locating" : nil
+            ) {
+                isLocating = true
+                await startRoute()
+                isLocating = false
+            }
             .disabled(simulator.activity != nil)
         }
     }
 
     // MARK: Text
 
-    private var hints: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Hint("To hide the text about automation, hold both volume buttons. The location stays.",
-                 systemImage: "eye.slash")
-            Hint("Keep PearPort open in the background. Swiping it away brings the real location back.",
-                 systemImage: "rectangle.stack")
+    @ViewBuilder private var hints: some View {
+        if isSet {
+            VStack(alignment: .leading, spacing: 10) {
+                Hint("To hide the text about automation, hold both volume buttons. The location stays.",
+                     systemImage: "eye.slash")
+                Hint("Keep PearPort open in the background. Swiping it away brings the real location back.",
+                     systemImage: "rectangle.stack")
+            }
+        } else if place.name == nil {
+            Hint("To move the pin, hold it for a moment and drag it.", systemImage: "hand.draw")
         }
     }
 

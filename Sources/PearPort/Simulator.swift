@@ -10,10 +10,17 @@ final class Simulator: NSObject {
         let message: String
         /// Whether installing the developer image can solve it.
         var needsImage = false
+
+        static let unknownLocation = Problem(
+            title: "Location Unknown",
+            message: "iOS hasn't found this iPhone yet. Try again in a moment, or let the route begin "
+                + "at its first point.")
     }
 
     /// Where the iPhone is kept now.
     private(set) var place: Place?
+    /// Where the iPhone really is, as far as iOS has said so since the last change.
+    private(set) var realLocation: CLLocation?
     /// What takes a moment right now, for the button that started it.
     private(set) var activity: String?
     var problem: Problem?
@@ -30,11 +37,14 @@ final class Simulator: NSObject {
     @ObservationIgnored private var hasArrived = false
     /// Reports in a row that are somewhere else.
     @ObservationIgnored private var strays = 0
+    /// Since when reports are about the real location, unless a place is set.
+    @ObservationIgnored private var released = Date.now
+    @ObservationIgnored private var hasNotedMark = false
 
     override init() {
         super.init()
         locationManager.delegate = self
-        locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         locationManager.pausesLocationUpdatesAutomatically = false
         locationManager.showsBackgroundLocationIndicator = true
         locationManager.requestWhenInUseAuthorization()
@@ -102,6 +112,17 @@ final class Simulator: NSObject {
         return nil
     }
 
+    /// The place that is set, or else the real location. Waits if iOS is still looking for
+    /// it, which takes about 12 seconds after Stop.
+    func whereabouts() async -> Coordinate? {
+        for _ in 0..<200 {
+            if let place { return Coordinate(place.coordinate) }
+            if let realLocation { return Coordinate(realLocation.coordinate) }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return nil
+    }
+
     /// Takes one step on a route. The place stays the same, so that the screen has
     /// nothing to do for it. Returns false if no location is set any more.
     func step(to position: Route.Position, speed: Double) async throws -> Bool {
@@ -143,6 +164,9 @@ final class Simulator: NSObject {
     private func close() async {
         confirmed = nil
         await service.close()
+        // What was reported until now can still be about the simulated location.
+        released = .now
+        realLocation = nil
         Log.write("Stopped")
     }
 
@@ -194,23 +218,52 @@ final class Simulator: NSObject {
     /// Receiving locations is what lets PearPort keep running in the background. The
     /// simulated location would end with it.
     private func stayAwake() {
+        realLocation = nil
+        locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         locationManager.allowsBackgroundLocationUpdates = true
         locationManager.startUpdatingLocation()
     }
 
+    /// Goes on receiving locations, but only while PearPort is in front.
     private func letSleep() {
-        locationManager.stopUpdatingLocation()
+        released = .now
+        realLocation = nil
         locationManager.allowsBackgroundLocationUpdates = false
+        locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        // Starting again makes iOS look for the real location at once.
+        locationManager.stopUpdatingLocation()
+        locationManager.startUpdatingLocation()
+    }
+
+    /// Takes over a report while nothing is set. After Stop, the first ones can still be
+    /// about the simulated location.
+    private func noteRealLocation(_ report: CLLocation) {
+        guard report.timestamp > released, report.sourceInformation?.isSimulatedBySoftware != true
+        else { return }
+        if let target, report.distance(from: target) < 30, released.timeIntervalSinceNow > -15 { return }
+        // The screen doesn't need to know about every meter.
+        if let realLocation, report.distance(from: realLocation) < 10 { return }
+        realLocation = report
     }
 }
 
 extension Simulator: @MainActor CLLocationManagerDelegate {
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        manager.startUpdatingLocation()
+    }
+
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard place != nil, !isChanging, let target, let reported = locations.last else { return }
+        guard !isChanging, let reported = locations.last else { return }
+        guard place != nil, let target else { return noteRealLocation(reported) }
         // At high speeds, the report can be a few seconds behind.
         if reported.distance(from: target) < 1000 + max(target.speed, 0) * 5 {
             hasArrived = true
             strays = 0
+            if !hasNotedMark {
+                hasNotedMark = true
+                let mark = reported.sourceInformation?.isSimulatedBySoftware
+                Log.write("Marked as simulated: \(mark.map(String.init) ?? "no information")")
+            }
             return
         }
         // The change takes a moment, so the old location doesn't count at first.

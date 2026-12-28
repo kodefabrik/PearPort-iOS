@@ -28,8 +28,6 @@ final class MapController: NSObject {
     }
 
     private(set) var selection: Place?
-    /// Where this iPhone reports to be, whether it is real or simulated.
-    private(set) var reportedLocation: CLLocation?
     /// Counts the pins, so that each one can be felt.
     private(set) var pinsDropped = 0
     var style: Style {
@@ -154,9 +152,24 @@ final class MapController: NSObject {
             bottom: view.bounds.height * coveredFraction + margin, right: margin)
     }
 
+    /// Goes to the blue dot, whether that location is real or simulated.
     func showReportedLocation() {
-        guard let reportedLocation else { return }
-        show(reportedLocation.coordinate)
+        guard let location = view.userLocation.location else { return }
+        show(location.coordinate)
+    }
+
+    /// Removes the blue dot until iOS knows the location again.
+    func forgetReportedLocation() {
+        view.showsUserLocation = false
+        view.showsUserLocation = true
+    }
+
+    /// Drops a pin in the middle of the part of the map that the sheet leaves free.
+    func dropPin() {
+        let top = view.safeAreaInsets.top
+        let bottom = view.bounds.height * (1 - coveredFraction)
+        let middle = CGPoint(x: view.bounds.midX, y: (top + bottom) / 2 + 30)
+        select(Place(view.convert(middle, toCoordinateFrom: view)))
     }
 
     /// The sheet opens when a place is selected and could cover it.
@@ -171,12 +184,12 @@ final class MapController: NSObject {
 // MARK: Routes
 
 extension MapController {
-    func draw(_ legs: [RoutePlanner.Leg], from start: Coordinate?, isLoop: Bool) {
+    func draw(_ legs: [RoutePlanner.Leg], from start: Coordinate?, loopLeg: Int?) {
         view.removeOverlays(view.overlays)
-        for leg in legs {
+        for (index, leg) in legs.enumerated() {
             let line = RouteLine(coordinates: leg.path.map(\.onMap), count: leg.path.count)
             line.isPending = leg.isSearching
-            line.isLoop = isLoop
+            line.isLoop = loopLeg.map { index >= $0 } ?? false
             view.addOverlay(line, level: .aboveRoads)
         }
         view.removeAnnotations(dots)
@@ -197,14 +210,16 @@ extension MapController {
 
     @objc private func addPoint(_ tap: UITapGestureRecognizer) {
         let point = tap.location(in: view)
-        // A tap on the first point closes the route to a loop.
-        if dots.count > 2, let start = dots.first {
-            let center = view.convert(start.coordinate, toPointTo: view)
-            if hypot(center.x - point.x, center.y - point.y) < 24 {
-                return tapped(Coordinate(start.coordinate))
-            }
+        // A tap on an earlier point closes a loop there.
+        let near = dots.dropLast().map { dot in
+            let center = view.convert(dot.coordinate, toPointTo: view)
+            return (dot: dot, distance: hypot(center.x - point.x, center.y - point.y))
+        }.min { $0.distance < $1.distance }
+        if let near, near.distance < 22 {
+            tapped(Coordinate(near.dot.coordinate))
+        } else {
+            tapped(Coordinate(view.convert(point, toCoordinateFrom: view)))
         }
-        tapped(Coordinate(view.convert(point, toCoordinateFrom: view)))
     }
 }
 
@@ -239,7 +254,7 @@ extension MapController: MKMapViewDelegate {
     func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
         guard let line = overlay as? RouteLine else { return MKOverlayRenderer(overlay: overlay) }
         let renderer = MKPolylineRenderer(polyline: line)
-        // Green shows that the route is a loop, as in the desktop version.
+        // Green shows a loop, as in the desktop version.
         renderer.strokeColor = line.isLoop ? .systemGreen : .systemBlue
         renderer.alpha = line.isPending ? 0.35 : 1
         renderer.lineWidth = 6
@@ -278,8 +293,7 @@ extension MapController: MKMapViewDelegate {
     }
 
     func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {
-        reportedLocation = userLocation.location
-        guard !hasFoundUser, reportedLocation != nil else { return }
+        guard !hasFoundUser, userLocation.location != nil else { return }
         hasFoundUser = true
         if selection == nil { showReportedLocation() }
     }

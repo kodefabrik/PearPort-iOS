@@ -25,7 +25,7 @@ struct PlaceSheet: View {
                 RouteCard(planner: planner, player: player, simulator: simulator)
                     .transition(.blurReplace)
             } else if let place = map.selection {
-                PlaceCard(place: place, map: map, simulator: simulator) { startRoute(to: place) }
+                PlaceCard(place: place, map: map, simulator: simulator) { await startRoute(to: place) }
                     .transition(.blurReplace)
             } else {
                 SearchField(text: $search.text, isTyping: $isTyping) { submit() }
@@ -91,32 +91,46 @@ struct PlaceSheet: View {
         }
     }
 
-    /// What to do without a search.
+    /// What to do without a search. It scrolls, so that it makes room in the closed sheet.
     private var start: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(spacing: 0) {
-                StartRow(title: "Draw a Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill") {
-                    planner.open()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(spacing: 0) {
+                    StartRow(
+                        title: "Teleport", detail: "Drop a pin and jump there", systemImage: "location.fill"
+                    ) { map.dropPin() }
+                    Divider().padding(.leading, 56)
+                    StartRow(
+                        title: "Draw a Route", detail: "Walk, ride or drive along streets",
+                        systemImage: "arrow.triangle.turn.up.right.diamond.fill"
+                    ) { planner.open() }
+                    Divider().padding(.leading, 56)
+                    StartRow(
+                        title: "Open a Route File", detail: "GeoJSON, also from a computer",
+                        systemImage: "folder.fill"
+                    ) { isChoosingFile = true }
                 }
-                Divider().padding(.leading, 56)
-                StartRow(title: "Open a Route File", systemImage: "folder") { isChoosingFile = true }
+                .background(.fill.quaternary, in: .rect(cornerRadius: 20))
+                Hint("You can also tap a place, or touch and hold the map.", systemImage: "mappin")
+                    .padding(.horizontal, 4)
             }
-            .background(.fill.quaternary, in: .rect(cornerRadius: 20))
-            Hint("To choose a place, tap it, or touch and hold the map.", systemImage: "mappin")
-                .padding(.horizontal, 4)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 20)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 24)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     /// Leads from where the iPhone is now to this place, or starts at it if it is there.
-    private func startRoute(to place: Place) {
-        let end = Coordinate(place.coordinate)
-        let current = (simulator.place?.coordinate ?? map.reportedLocation?.coordinate).map { Coordinate($0) }
-        let points = [current, end].compactMap(\.self)
-        planner.open(with: points.first?.distance(to: end) ?? 0 > 20 ? points : [end])
+    private func startRoute(to place: Place) async {
+        let here = await simulator.whereabouts()
+        // Closed in the meantime.
+        guard map.selection?.isSamePoint(as: place) == true else { return }
+        planner.open()
+        planner.add(Coordinate(place.coordinate))
+        planner.setOrigin(here)
+        if here == nil { simulator.problem = .unknownLocation }
         map.deselect()
-        map.fit(points)
+        map.fit(planner.stops)
     }
 
     private func open(_ file: Result<URL, any Error>) {
@@ -187,6 +201,7 @@ private struct SearchField: View {
 
 private struct StartRow: View {
     let title: String
+    let detail: String
     let systemImage: String
     let action: () -> Void
 
@@ -194,13 +209,17 @@ private struct StartRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: systemImage)
+                    .font(.title3)
                     .foregroundStyle(.tint)
                     .frame(width: 26)
-                Text(title)
-                Spacer()
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: 50)
+            .frame(minHeight: 58)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
