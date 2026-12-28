@@ -1,5 +1,6 @@
 import CoreLocation
 import Darwin
+import LocalAuthentication
 
 /// Sets the location through the test service in Apple's developer image.
 ///
@@ -151,9 +152,10 @@ actor TestService {
         guard let error = error as NSError? else { return Failure("\(step): refused without a reason") }
         // The range Apple reserves for XPC connections.
         let isLost = error.domain == NSCocoaErrorDomain && (4096...4224).contains(error.code)
+        let isPasscode = error.domain == LAErrorDomain
         return Failure(
             "\(step): \(error.localizedDescription) (\(error.domain) \(error.code))",
-            reason: isLost ? .connectionLost : step == automation ? .notAllowed : .other)
+            reason: isLost ? .connectionLost : isPasscode ? .notAllowed : .other)
     }
 }
 

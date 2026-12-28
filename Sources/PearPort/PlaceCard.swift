@@ -13,7 +13,7 @@ struct PlaceCard: View {
                     Text(place.title)
                         .font(.title2.bold())
                         .lineLimit(1)
-                    Text(place.address ?? place.coordinateText)
+                    Text(place.subtitle)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
@@ -45,7 +45,7 @@ struct PlaceCard: View {
                     .textSelection(.enabled)
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .labelStyle(HintLabelStyle())
         }
         .padding(.horizontal, 20)
         .padding(.top, 20)
@@ -86,5 +86,19 @@ struct PlaceCard: View {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
         style.timeZone = zone
         return Date.now.formatted(style)
+    }
+}
+
+/// Lines up the texts, although the symbols differ in width.
+private struct HintLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            configuration.icon
+                .foregroundStyle(.secondary)
+                .frame(width: 22)
+            // Stronger than secondary, which gets lost on glass over a colourful map.
+            configuration.title
+                .foregroundStyle(.primary.opacity(0.8))
+        }
     }
 }

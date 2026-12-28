@@ -136,6 +136,8 @@ extension MapController: MKMapViewDelegate {
         marker.isDraggable = true
         marker.animatesWhenAdded = true
         marker.displayPriority = .required
+        // The sheet shows the name, and here the blue dot would cover it.
+        marker.titleVisibility = .hidden
         return marker
     }
 

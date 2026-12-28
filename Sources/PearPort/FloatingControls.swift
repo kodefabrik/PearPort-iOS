@@ -13,10 +13,12 @@ struct FloatingControls: View {
             // Past the middle height the sheet takes over the screen.
             let limit = height * SheetPosition.middle
             let fade = min(max((covered - limit) / 60, 0), 1)
+            // The open card of the same place has a Stop button of its own.
+            let isInCard = covered > limit * 0.7 && map.selection?.isSamePoint(as: simulator.place) == true
 
             GlassEffectContainer(spacing: 12) {
                 HStack(alignment: .bottom, spacing: 12) {
-                    if let place = simulator.place {
+                    if let place = simulator.place, !isInCard {
                         StatusIsland(place: place, simulator: simulator) {
                             map.select(place)
                             map.show(place.coordinate)
@@ -28,6 +30,7 @@ struct FloatingControls: View {
                 }
             }
             .animation(.smooth(duration: 0.3), value: simulator.place)
+            .animation(.smooth(duration: 0.3), value: isInCard)
             .padding(.horizontal, 16)
             .padding(.bottom, min(covered, limit) + 12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

@@ -88,8 +88,9 @@ final class Simulator: NSObject {
                 needsImage: true)
         case .notAllowed:
             problem = Problem(
-                title: "Not Allowed by iOS",
-                message: "Teleport again and enter the iPhone's passcode when iOS asks for it.\n\n\(details)")
+                title: "Passcode Needed",
+                message: "iOS asks for it once after every restart, before PearPort can change the location. "
+                    + "Teleport again and enter it.")
         case .connectionLost:
             letSleep()
             place = nil

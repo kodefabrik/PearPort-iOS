@@ -28,6 +28,13 @@ struct Place: Equatable, Sendable {
 
     var title: String { name ?? "Dropped Pin" }
 
+    /// The address, without repeating a title that is the beginning of it.
+    var subtitle: String {
+        guard let address else { return coordinateText }
+        let start = title + ", "
+        return address.hasPrefix(start) ? String(address.dropFirst(start.count)) : address
+    }
+
     /// The coordinates the way Apple Maps shows them: 48.85840° N, 2.29450° E
     var coordinateText: String {
         let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(5))
@@ -54,14 +61,19 @@ struct Place: Equatable, Sendable {
         return place
     }
 
-    /// Reads coordinates that were typed or pasted, such as "48.8584, 2.2945".
+    /// Reads coordinates that were typed or pasted, such as "48.8584, 2.2945" or
+    /// "48,85840° N, 2,29450° E", which is how Apple Maps writes them in many countries.
     init?(coordinates text: String) {
-        let number = /[+-]?\d{1,3}(?:\.\d+)?/
+        let withPoint = /\s*([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*([NS])?\s*[,;\s]\s*([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?\s*/
+        let withComma = /\s*([+-]?\d{1,3},\d+)\s*°?\s*([NS])?\s*[,;\s]\s*([+-]?\d{1,3},\d+)\s*°?\s*([EW])?\s*/
         guard
-            let match = text.wholeMatch(of: /\s*(\S+?)\s*[,;\s]\s*(\S+)\s*/),
-            match.1.wholeMatch(of: number) != nil, match.2.wholeMatch(of: number) != nil,
-            let latitude = Double(match.1), let longitude = Double(match.2)
+            let match = text.wholeMatch(of: withPoint.ignoresCase())
+                ?? text.wholeMatch(of: withComma.ignoresCase()),
+            var latitude = Double(match.1.replacing(",", with: ".")),
+            var longitude = Double(match.3.replacing(",", with: "."))
         else { return nil }
+        if match.2?.uppercased() == "S" { latitude.negate() }
+        if match.4?.uppercased() == "W" { longitude.negate() }
         let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         guard CLLocationCoordinate2DIsValid(coordinate) else { return nil }
         self.init(coordinate)
