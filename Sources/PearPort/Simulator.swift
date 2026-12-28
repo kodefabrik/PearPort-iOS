@@ -42,6 +42,8 @@ final class Simulator: NSObject {
     @ObservationIgnored private var hasNotedMark = false
     /// Leaves room in the log for everything else.
     @ObservationIgnored private var strayNotes = 0
+    @ObservationIgnored private var realNotes = 0
+    @ObservationIgnored private var lastStep = Date.distantPast
 
     override init() {
         super.init()
@@ -135,6 +137,7 @@ final class Simulator: NSObject {
             horizontalAccuracy: 5, verticalAccuracy: -1,
             course: position.course, speed: speed, timestamp: .now)
         target = location
+        lastStep = .now
         try await service.move(to: location)
         return true
     }
@@ -237,15 +240,23 @@ final class Simulator: NSObject {
         locationManager.startUpdatingLocation()
     }
 
-    /// Shows in the log whether the real location slips through between two steps.
+    /// Shows in the log whether the real location slips through between two steps, and when.
+    /// The log doesn't say how far away that is.
     private func noteStray(_ report: CLLocation, from target: CLLocation) {
         let distance = report.distance(from: target)
         guard hasArrived, !isLate(report), distance > 40 + max(target.speed, 0) * 5, strayNotes < 100
         else { return }
         strayNotes += 1
         let isSimulated = report.sourceInformation?.isSimulatedBySoftware ?? false
-        Log.write("Stray report: \(Int(distance)) m away, simulated: \(isSimulated), "
-            + "\(Int(-report.timestamp.timeIntervalSinceNow * 1000)) ms old")
+        Log.write("Stray report: \(isSimulated ? "simulated, \(Int(distance)) m away" : "real"), "
+            + "\(timing(of: report)), \(Int(Date.now.timeIntervalSince(lastStep) * 1000)) ms after a step")
+    }
+
+    /// The part of the second, and how old it is. Shows when iOS finds the real location.
+    private func timing(of report: CLLocation) -> String {
+        let part = report.timestamp.timeIntervalSince1970.truncatingRemainder(dividingBy: 1)
+        return "at .\(String(format: "%03d", Int(part * 1000))), "
+            + "\(Int(-report.timestamp.timeIntervalSinceNow * 1000)) ms old"
     }
 
     /// iOS can hold reports back for 20 seconds, and then deliver all of them at once. They
@@ -262,6 +273,10 @@ final class Simulator: NSObject {
     private func noteRealLocation(_ report: CLLocation) {
         guard report.timestamp > released, report.sourceInformation?.isSimulatedBySoftware != true
         else { return }
+        if realNotes < 10 {
+            realNotes += 1
+            Log.write("Real report: \(timing(of: report))")
+        }
         if let target, report.distance(from: target) < 30, released.timeIntervalSinceNow > -15 { return }
         // The screen doesn't need to know about every meter.
         if let realLocation, report.distance(from: realLocation) < 10 { return }
@@ -277,7 +292,8 @@ extension Simulator: @MainActor CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard !isChanging, let reported = locations.last else { return }
         guard place != nil, let target else { return noteRealLocation(reported) }
-        noteStray(reported, from: target)
+        // Several can come at once, and a real one doesn't have to be the last.
+        for report in locations { noteStray(report, from: target) }
         // At high speeds, the report can be a few seconds behind.
         if reported.distance(from: target) < 1000 + max(target.speed, 0) * 5 {
             hasArrived = true

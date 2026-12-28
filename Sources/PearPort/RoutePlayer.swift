@@ -91,8 +91,9 @@ final class RoutePlayer {
         self.run = run
         let clock = ContinuousClock()
         var last = clock.now
+        var sent: Route.Position?
         while true {
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await Task.sleep(for: .seconds(Beat.delay(after: .now)), tolerance: .milliseconds(20))
             guard self.run == run, var next = playback else { return }
             let now = clock.now
             // After a longer break, go on from here instead of jumping ahead.
@@ -100,9 +101,13 @@ final class RoutePlayer {
             next.advance(by: seconds)
             last = now
             do {
-                guard try await simulator.step(to: next.position, speed: next.speed) else {
-                    if self.run == run { reset() }
-                    return
+                // Nothing to send while it waits, once it stands there.
+                if next.position != sent || next.speed > 0 {
+                    guard try await simulator.step(to: next.position, speed: next.speed) else {
+                        if self.run == run { reset() }
+                        return
+                    }
+                    sent = next.speed > 0 ? nil : next.position
                 }
             } catch {
                 guard self.run == run else { return }

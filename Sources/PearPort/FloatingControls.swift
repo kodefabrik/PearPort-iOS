@@ -68,16 +68,23 @@ struct FloatingControls: View {
             }
 
             Menu {
+                // The map styles are between them, so that nobody clears it by accident.
+                #if DEBUG
+                Section {
+                    Button("Copy Log", systemImage: "doc.on.doc") {
+                        UIPasteboard.general.string = Log.text
+                    }
+                }
+                #endif
                 Picker("Map", selection: $map.style) {
                     ForEach(MapController.Style.allCases, id: \.self) { style in
                         Label(style.rawValue, systemImage: style.symbol)
                     }
                 }
                 #if DEBUG
-                Button("Copy Log", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.string = Log.text
+                Section {
+                    Button("Clear Log", systemImage: "trash", role: .destructive) { Log.clear() }
                 }
-                Button("Clear Log", systemImage: "trash", role: .destructive) { Log.clear() }
                 #endif
             } label: {
                 icon(map.style.symbol)
