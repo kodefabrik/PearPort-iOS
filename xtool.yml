@@ -1,0 +1,4 @@
+version: 1
+bundleID: io.github.kodefabrik.pearport
+# No editor on this machine uses xtool's language server file.
+skipLSP: true
