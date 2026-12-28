@@ -1,0 +1,4 @@
+module PearPortCore {
+    header "pearport_core.h"
+    export *
+}

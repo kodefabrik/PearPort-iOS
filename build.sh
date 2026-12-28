@@ -4,7 +4,9 @@
 #   ./build.sh sdk <Xcode.xip>   once: take the iOS SDK out of Xcode 27.3 (needs 10 GB free, keeps 3.5)
 #   ./build.sh login             once: sign in with the Apple account for test builds
 #   ./build.sh                   build, sign and install on the connected iPhone
+#   ./build.sh pair              give the installed app its pairing record
 #   ./build.sh compile           only build, needs no iPhone and no login
+#   ./build.sh test              run the tests
 #   ./build.sh shell [command]   open a shell, or run a command, in the build environment
 #
 # The SDK and the login are kept in ~/.local/share/pearport-ios, outside this repository.
@@ -23,7 +25,7 @@ case $command in
         [ $# -eq 1 ] || fail "Usage: ./build.sh sdk <Xcode.xip>"
         xcode=$(realpath -e -- "$1") || exit 1
         ;;
-    login | compile | install | shell) ;;
+    login | compile | install | pair | test | shell) ;;
     *) fail "Unknown command: $command. The top of build.sh lists the commands." ;;
 esac
 cd "$(dirname "$0")"
@@ -60,6 +62,21 @@ need_sdk() {
     [ -d "$sdk" ] || fail "The iOS SDK is missing. Run: ./build.sh sdk <Xcode.xip>"
 }
 
+# with_iphone command
+with_iphone() {
+    # usbmuxd only runs while an iPhone is connected.
+    [ -S /var/run/usbmuxd ] || fail "No iPhone found. Connect it with a cable, unlock it and tap Trust."
+    in_docker --mount type=bind,src=/var/run/usbmuxd,dst=/var/run/usbmuxd -- "$@"
+}
+
+build_core() {
+    in_docker --workdir /src/core --env IPHONEOS_DEPLOYMENT_TARGET=27.0 -- \
+        cargo build --locked --release --lib --target aarch64-apple-ios
+    # Only copied when it changed, so that the app isn't linked again for nothing.
+    cp --update core/target/aarch64-apple-ios/release/libpearport_core.a \
+        core/PearPortCore.xcframework/ios-arm64/
+}
+
 case $command in
     sdk)
         in_docker --mount "type=bind,src=$xcode,dst=/tmp/Xcode.xip,readonly" -- \
@@ -71,13 +88,20 @@ case $command in
         ;;
     compile)
         need_sdk
+        build_core
         in_docker -- xtool dev build
         ;;
     install)
         need_sdk
-        # usbmuxd only runs while an iPhone is connected.
-        [ -S /var/run/usbmuxd ] || fail "No iPhone found. Connect it with a cable, unlock it and tap Trust."
-        in_docker --mount type=bind,src=/var/run/usbmuxd,dst=/var/run/usbmuxd -- xtool dev run --usb
+        build_core
+        with_iphone xtool dev run --usb
+        ;;
+    pair)
+        in_docker --workdir /src/core -- cargo build --locked --release --example pair
+        with_iphone core/target/release/examples/pair
+        ;;
+    test)
+        in_docker --workdir /src/core -- cargo test --locked --lib
         ;;
     shell)
         [ $# -gt 0 ] || set -- bash

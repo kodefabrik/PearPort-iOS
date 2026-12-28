@@ -18,7 +18,8 @@ COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY --from=rust /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup \
     PATH=/usr/local/cargo/bin:$PATH \
-    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=clang
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=clang \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS=-Clink-arg=-fuse-ld=lld
 
 # An AppImage can't run in a container without FUSE, so it is unpacked.
 ADD --checksum=sha256:7cab2f13ae19225909b64b3a82db4018f360ce54dd75f59de6865e64ea025ef3 \

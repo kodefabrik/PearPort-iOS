@@ -4,6 +4,7 @@
 build/
 dist/
 target/
+*.a
 xtool/
 *.ipa
 *.log

@@ -1,0 +1,45 @@
+[package]
+name = "pearport-core"
+version = "0.1.0"
+edition = "2024"
+description = "Connects PearPort to the developer service of the iPhone it runs on"
+license-file = "../LICENSE"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+nix = { version = "0.31", default-features = false, features = ["net"] }
+plist = "1.8"
+socket2 = { version = "0.6", features = ["all"] }
+tokio = { version = "1", features = ["fs", "macros", "net", "rt", "sync", "time"] }
+
+# Its interface changes between versions, so one commit is pinned.
+# "rustcrypto" is pure Rust: nothing has to be compiled with Apple's C headers.
+[dependencies.idevice]
+git = "https://github.com/jkcoxson/idevice"
+rev = "b907d7887b8c71290970c94972ece1dc1d1bbe6a"
+default-features = false
+features = [
+    "core_device_proxy",
+    "cryptexd",
+    "dvt",
+    "heartbeat",
+    "location_simulation",
+    "rustcrypto",
+    "tunnel_tcp_stack",
+]
+
+# Only for examples/pair.rs, which runs on the computer.
+[dev-dependencies]
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies.idevice]
+git = "https://github.com/jkcoxson/idevice"
+rev = "b907d7887b8c71290970c94972ece1dc1d1bbe6a"
+default-features = false
+features = ["house_arrest", "installation_proxy", "pair", "usbmuxd"]
+
+[profile.release]
+lto = "thin"

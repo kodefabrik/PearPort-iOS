@@ -9,6 +9,8 @@ let package = Package(
         .library(name: "PearPort", targets: ["PearPort"])
     ],
     targets: [
-        .target(name: "PearPort")
+        .target(name: "PearPort", dependencies: ["PearPortCore"]),
+        // The Rust library. build.sh compiles it before every build.
+        .binaryTarget(name: "PearPortCore", path: "core/PearPortCore.xcframework"),
     ]
 )
