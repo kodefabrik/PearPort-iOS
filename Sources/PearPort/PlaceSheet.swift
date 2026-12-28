@@ -103,7 +103,7 @@ struct PlaceSheet: View {
                     StartRow(
                         title: "Draw a Route", detail: "Walk, ride or drive along streets",
                         systemImage: "arrow.triangle.turn.up.right.diamond.fill"
-                    ) { planner.open() }
+                    ) { planner.open(from: simulator.knownLocation) }
                     Divider().padding(.leading, 56)
                     StartRow(
                         title: "Open a Route File", detail: "GeoJSON, also from a computer",

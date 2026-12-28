@@ -21,8 +21,8 @@ public struct Route: Equatable, Sendable {
 
     /// Returns nil if there is nothing to move along.
     ///
-    /// The end is connected to the point with the index `loop`. Without one, it is
-    /// connected to the start if it is close to it. With `limits`, it is for a car.
+    /// The end is connected to the point with the index `loop`, if there is one. With
+    /// `limits`, it is for a car.
     public init?(_ line: [Coordinate], loop: Int? = nil, limits: [Limit]? = nil) {
         var points: [Coordinate] = []
         // Where each point of the line ended up.
@@ -32,7 +32,7 @@ public struct Route: Equatable, Sendable {
         }
         guard points.count > 1 else { return nil }
 
-        let loopPoint = loop.map { indices[$0] } ?? (Self.endMeetsStart(points) ? 0 : nil)
+        let loopPoint = loop.map { indices[$0] }
         if let loopPoint, points.last != points[loopPoint] { points.append(points[loopPoint]) }
         let distances = zip(points, points.dropFirst()).reduce(into: [0.0]) { distances, side in
             distances.append(distances.last! + side.0.distance(to: side.1))

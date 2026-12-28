@@ -145,6 +145,11 @@ private struct RouteIsland: View {
     private var status: String {
         guard let playback = player.playback else { return "" }
         if playback.isStaying { return "Waiting \(RouteText.time(playback.waiting))" }
+        return player.state == .paused ? "Paused" : RouteText.speed(of: playback)
+    }
+
+    private var left: String? {
+        guard let playback = player.playback else { return nil }
         return playback.remaining.map { "\(RouteText.distance($0.meters)) left" } ?? "Round \(playback.round)"
     }
 
@@ -152,10 +157,17 @@ private struct RouteIsland: View {
         HStack(spacing: 10) {
             Image(systemName: (planner.parts.first { $0.id == player.part } ?? planner.selected).travel.symbol)
                 .foregroundStyle(.tint)
-            Text(status)
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(status)
+                    .font(.subheadline.weight(.semibold))
+                if let left {
+                    Text(left)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .monospacedDigit()
+            .lineLimit(1)
 
             Button {
                 if player.state == .playing {
@@ -172,14 +184,10 @@ private struct RouteIsland: View {
             .buttonStyle(.plain)
             .accessibilityLabel(player.state == .playing ? "Pause" : "Continue")
 
-            Button("Stop") {
-                player.reset()
-                Task { await simulator.stop() }
+            EndMenu(planner: planner, player: player, simulator: simulator) {
+                Text("End").font(.subheadline.weight(.semibold))
             }
-            .font(.subheadline.weight(.semibold))
-            .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
-            .tint(.red)
         }
         .disabled(simulator.activity != nil)
         .padding(.leading, 16)

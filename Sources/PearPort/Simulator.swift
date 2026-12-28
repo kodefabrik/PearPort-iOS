@@ -40,6 +40,8 @@ final class Simulator: NSObject {
     /// Since when reports are about the real location, unless a place is set.
     @ObservationIgnored private var released = Date.now
     @ObservationIgnored private var hasNotedMark = false
+    /// Leaves room in the log for everything else.
+    @ObservationIgnored private var strayNotes = 0
 
     override init() {
         super.init()
@@ -235,6 +237,19 @@ final class Simulator: NSObject {
         locationManager.startUpdatingLocation()
     }
 
+    /// Shows in the log whether the real location slips through between two steps.
+    private func noteStray(_ report: CLLocation, from target: CLLocation) {
+        let distance = report.distance(from: target)
+        guard hasArrived, distance > 40 + max(target.speed, 0) * 5, strayNotes < 100 else { return }
+        strayNotes += 1
+        let isSimulated = report.sourceInformation?.isSimulatedBySoftware ?? false
+        Log.write("Stray report: \(Int(distance)) m away, simulated: \(isSimulated), "
+            + "\(Int(-report.timestamp.timeIntervalSinceNow * 1000)) ms old")
+    }
+
+    /// The place that is set, or else the real location, if one is known already.
+    var knownLocation: Coordinate? { (place?.coordinate ?? realLocation?.coordinate).map { Coordinate($0) } }
+
     /// Takes over a report while nothing is set. After Stop, the first ones can still be
     /// about the simulated location.
     private func noteRealLocation(_ report: CLLocation) {
@@ -255,6 +270,7 @@ extension Simulator: @MainActor CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard !isChanging, let reported = locations.last else { return }
         guard place != nil, let target else { return noteRealLocation(reported) }
+        noteStray(reported, from: target)
         // At high speeds, the report can be a few seconds behind.
         if reported.distance(from: target) < 1000 + max(target.speed, 0) * 5 {
             hasArrived = true

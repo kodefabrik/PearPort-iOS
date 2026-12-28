@@ -15,6 +15,8 @@ final class RoutePlanner {
     private(set) var hasOrigin = false
     /// How many parts the iPhone has reached.
     private(set) var started = 0
+    /// The lines that were followed before the course changed.
+    private var trail: [[Coordinate]] = []
     /// Counts what can't be removed any more, so that it can be felt.
     private(set) var refusals = 0
     /// Lets a tap on the map change the trip while it is moving.
@@ -37,6 +39,8 @@ final class RoutePlanner {
     var start: Coordinate? { parts[0].start }
     var stops: [Coordinate] { parts.flatMap(\.stops) }
     var isSearching: Bool { parts.contains(where: \.isSearching) }
+    /// Whether something about the line can still change by itself.
+    var isBusy: Bool { isSearching || parts.contains(where: \.isSmoothing) }
     var hasMissingRoad: Bool { parts.contains { $0.legs.contains(where: \.hasNoRoad) } }
     var hasEndlessPart: Bool { parts.dropLast().contains { $0.rounds == nil } }
     var selected: RoutePart { parts[selectedIndex] }
@@ -44,7 +48,8 @@ final class RoutePlanner {
     var isSelectionStarted: Bool { selectedIndex < started }
     var isSelectionOver: Bool { selectedIndex < started - 1 }
     var canAddPart: Bool { !parts.last!.legs.isEmpty }
-    var canUndo: Bool { parts.count > 1 || start != nil }
+    /// The current location stays as the start.
+    var canUndo: Bool { parts.count > 1 || !parts[0].legs.isEmpty || (start != nil && !hasOrigin) }
 
     /// What can be travelled already. Nil if that is nothing.
     var trip: Trip? {
@@ -58,7 +63,7 @@ final class RoutePlanner {
     }
 
     var drawing: RouteDrawing {
-        var drawing = RouteDrawing()
+        var drawing = RouteDrawing(lines: trail.map { .init(path: $0, isTrail: true) })
         for part in parts {
             let isFaded = parts.count > 1 && part.id != selection
             for (index, leg) in part.legs.enumerated() {
@@ -78,9 +83,12 @@ final class RoutePlanner {
 
     // MARK: Opening
 
-    func open() {
+    /// Begins a trip at the current location, if it is known.
+    func open(from origin: Coordinate? = nil) {
         clear()
         isOpen = true
+        parts[0].start = origin
+        hasOrigin = origin != nil
     }
 
     func open(_ file: URL) throws {
@@ -90,8 +98,8 @@ final class RoutePlanner {
         let points = try GeoJSON.points(from: Data(contentsOf: file))
         open()
         parts[0].start = points[0]
-        parts[0].legs = [.init(from: points[0], to: points.last!, way: Way(path: points))]
-        parts[0].join()
+        parts[0].legs = [.init(Way(path: points), isFromFile: true)]
+        join(0)
     }
 
     func close() {
@@ -100,11 +108,9 @@ final class RoutePlanner {
     }
 
     private func clear() {
-        let old = parts[0]
-        parts = [RoutePart(
-            travel: old.travel, customSpeed: old.customSpeed, keepsLimits: old.keepsLimits,
-            followsRoads: old.followsRoads)]
+        parts = [RoutePart(like: parts.last!)]
         selection = parts[0].id
+        trail = []
         hasOrigin = false
         isEditing = false
         started = 0
@@ -132,15 +138,12 @@ final class RoutePlanner {
     /// Lets the next point begin a new part.
     func addPart() {
         guard let last = parts.last, !last.legs.isEmpty else { return }
-        var part = RoutePart(
-            travel: last.travel, customSpeed: last.customSpeed, keepsLimits: last.keepsLimits,
-            followsRoads: last.followsRoads)
-        part.start = last.stops.last
-        part.startsAtPoint = last.endsAtPoint && !last.isClosed
+        var part = RoutePart(like: last, from: last.stops.last)
         // After going back, the iPhone isn't at the end any more.
         if isLastPartUsedUp, let playback = playback(), playback.isFinished {
             part.start = playback.position.coordinate
         }
+        part.entry = end(of: parts.count - 1)
         parts.append(part)
         selection = part.id
     }
@@ -157,15 +160,38 @@ final class RoutePlanner {
                 after: passed, lead: lead, keepsForward: parts[last].hasOneWayStreets)
             if let place, place < way.length - 5 { moveEnd(to: place) } else { refusals += 1 }
         } else if !parts[last].legs.isEmpty {
+            // Rounds are for the loop. Without it, they would go there and back.
+            if parts[last].isClosed { parts[last].rounds = 1 }
             parts[last].legs.removeLast()
-            parts[last].join()
+            join(last)
         } else if last > 0 {
             parts.removeLast()
             selection = parts[last - 1].id
-        } else {
+        } else if !hasOrigin {
             parts[0].start = nil
-            hasOrigin = false
         }
+    }
+
+    /// Removes a part that wasn't reached yet. The one after it begins where the one before
+    /// it ends.
+    func remove(_ id: RoutePart.ID) {
+        guard let index = parts.firstIndex(where: { $0.id == id }), index > current else {
+            refusals += 1
+            return
+        }
+        let old = parts.remove(at: index)
+        if parts.isEmpty { parts = [RoutePart(like: old, from: hasOrigin ? old.start : nil)] }
+        if selection == id { selection = parts[min(index, parts.count - 1)].id }
+        guard index < parts.count else { return }
+        if index > 0, let start = parts[index - 1].stops.last {
+            parts[index].start(at: start)
+            join(index - 1)
+        } else if hasOrigin, let start = old.start {
+            parts[index].start(at: start)
+        }
+        parts[index].entry = index > 0 ? end(of: index - 1) : nil
+        join(index)
+        findRoads()
     }
 
     /// Lets the trip begin at this location, or at the first point without one.
@@ -178,17 +204,75 @@ final class RoutePlanner {
         if let origin {
             if let first = parts[0].start {
                 // Already there.
-                guard origin.distance(to: first) > 20 else { return parts[0].join() }
+                guard origin.distance(to: first) > 20 else { return join(0) }
                 parts[0].legs.insert(.init(from: origin, to: first), at: 0)
             }
             parts[0].start = origin
             hasOrigin = true
         }
-        parts[0].join()
+        join(0)
         findRoads()
     }
 
+    /// Joins the pieces of a part. The next part sets off exactly where this one ends.
+    private func join(_ index: Int) {
+        parts[index].join()
+        let next = index + 1
+        guard next < parts.count, next > current, !parts[index].isSearching else { return }
+        let end = end(of: index)
+        guard end != parts[next].entry else { return }
+        parts[next].entry = end
+        join(next)
+    }
+
+    private func end(of index: Int) -> Coordinate? {
+        if index == current, isLastPartUsedUp, let playback = playback(), playback.isFinished {
+            return playback.position.coordinate
+        }
+        return parts[index].route?.points.last ?? parts[index].entry
+    }
+
     // MARK: On the way
+
+    /// The part the iPhone is on, or -1.
+    private var current: Int {
+        playback().flatMap { playback in parts.firstIndex { $0.id == playback.part.id } } ?? -1
+    }
+
+    /// Gives up everything ahead, to go somewhere else. What was followed stays on the map.
+    /// A car goes on to a place where it can turn.
+    ///
+    /// Returns the new trip, which begins where the iPhone is. Without one, it is over.
+    func changeCourse() -> Trip? {
+        guard let playback = playback(), current >= 0 else { return nil }
+        let (old, place) = (parts[current], playback.place)
+        endTrip()
+        guard !playback.isFinished, !playback.isStaying,
+            let ahead = old.ahead(of: place.distance, isGoingBack: place.isGoingBack)
+        else { return nil }
+        var leg = RoutePart.Leg(ahead)
+        let end = ahead.turningPlace(after: 0, lead: playback.lead, keepsForward: old.hasOneWayStreets)
+        if let end { leg.moveEnd(to: end) }
+        parts[0].legs = [leg]
+        parts[0].join()
+        started = 1
+        return trip
+    }
+
+    /// Lets the next trip begin where this one is now.
+    func endTrip() {
+        guard let playback = playback(), current >= 0 else { return }
+        var lines = parts[..<current].compactMap { $0.route?.points }
+        if let route = parts[current].route {
+            // The part before this round, too.
+            lines.append(playback.followed.map { Way(path: route.points).split(at: $0).before.path } ?? route.points)
+        }
+        trail += lines
+        parts = [RoutePart(like: parts[current], from: playback.position.coordinate)]
+        selection = parts[0].id
+        hasOrigin = true
+        started = 0
+    }
 
     /// Called when the iPhone reaches another part, and without one when the trip is over.
     func follow(_ part: RoutePart.ID?) {
@@ -236,8 +320,9 @@ final class RoutePlanner {
     private func moveEnd(to distance: Double) {
         let last = parts.count - 1
         let leg = parts[last].legs.count - 1
+        if parts[last].isClosed { parts[last].rounds = 1 }
         parts[last].legs[leg].moveEnd(to: distance)
-        parts[last].join()
+        join(last)
         guard parts[last].hasOneWayStreets, let roads = parts[last].legs[leg].roads else { return }
         let search = UUID()
         parts[last].legs[leg].search = search
@@ -251,7 +336,7 @@ final class RoutePlanner {
     func choose(_ travel: Travel) {
         parts[selectedIndex].travel = travel
         parts[selectedIndex].customSpeed = nil
-        parts[selectedIndex].join()
+        join(selectedIndex)
         save(travel.rawValue, "travel")
         save(nil, "customSpeed")
         findRoads()
@@ -261,7 +346,7 @@ final class RoutePlanner {
         get { selected.customSpeed }
         set {
             parts[selectedIndex].customSpeed = newValue
-            parts[selectedIndex].join()
+            join(selectedIndex)
             save(newValue, "customSpeed")
         }
     }
@@ -299,16 +384,13 @@ final class RoutePlanner {
             // The line that was followed can't become shorter.
             guard newValue > 0 || index >= started else { return }
             parts[index].endsAtPoint = newValue > 0
-            parts[index].join()
-            guard index + 1 < parts.count, index + 1 >= started else { return }
-            parts[index + 1].startsAtPoint = newValue > 0 && !parts[index].isClosed
-            parts[index + 1].join()
+            join(index)
         }
     }
 
     /// Searches for the pieces that don't have the right roads yet.
     private func findRoads() {
-        let current = playback().flatMap { playback in parts.firstIndex { $0.id == playback.part.id } } ?? -1
+        let current = current
         for index in parts.indices {
             let roads = parts[index].roads
             var hasChanged = false
@@ -324,8 +406,47 @@ final class RoutePlanner {
                 parts[index].legs[leg].search = search
                 if !roads.isEmpty { findRoad(for: leg, of: index, search) }
             }
-            if hasChanged { parts[index].join() }
+            if hasChanged { join(index) }
         }
+    }
+
+    /// A tap is rarely exactly on the road. A loop goes past such points, and doesn't
+    /// drive out to them in every round.
+    private func smooth(_ index: Int) {
+        guard index > current, let (_, ways, searches) = parts[index].beginSmoothing() else { return }
+        let (id, roads) = (parts[index].id, parts[index].roads)
+        Task {
+            var (ways, places) = (ways, [Int: Coordinate]())
+            for point in ways.indices {
+                let last = (point + ways.count - 1) % ways.count
+                guard let (before, after) = await Directions.passing(ways[last], ways[point], on: roads)
+                else { continue }
+                (ways[last], ways[point]) = (before, after)
+                places[point] = after.path[0]
+            }
+            guard let index = parts.firstIndex(where: { $0.id == id }) else { return }
+            let start = parts[index].endSmoothing(searches, ways: ways, places: places, isAllowed: index > current)
+            if let start { moveLoop(of: index, to: start) }
+            join(index)
+            findRoads()
+        }
+    }
+
+    /// Lets the parts before and after a loop meet it at its new start.
+    private func moveLoop(of index: Int, to start: Coordinate) {
+        let isWholePart = parts[index].loopLeg == 0
+        if isWholePart, index > 0, let before = parts[index].start {
+            let last = parts[index - 1]
+            if index - 1 > current, !last.isClosed, !last.endsAtPoint, last.legs.last?.isFixed == false {
+                parts[index - 1].legs[last.legs.count - 1].reroute(to: start)
+                parts[index].start = start
+            } else {
+                parts[index].legs.insert(.init(from: before, to: start), at: 0)
+            }
+        } else if isWholePart {
+            parts[index].start = start
+        }
+        if index + 1 < parts.count { parts[index + 1].start(at: start) }
     }
 
     private func findRoad(for index: Int, of part: Int, _ search: UUID) {
@@ -361,7 +482,8 @@ final class RoutePlanner {
         for part in parts.indices {
             guard let leg = parts[part].legs.firstIndex(where: { $0.search == search }) else { continue }
             change(&parts[part].legs[leg])
-            parts[part].join()
+            join(part)
+            smooth(part)
         }
     }
 

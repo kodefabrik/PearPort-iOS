@@ -52,6 +52,14 @@ final class RoutePlayer {
         playback?.update(trip)
     }
 
+    /// Goes on with another trip from here. Without one, it ends.
+    func change(to trip: Trip?) {
+        guard let trip else { return stay() }
+        self.trip = trip
+        playback?.change(to: trip)
+        Log.write("Course changed")
+    }
+
     /// Goes on with the next part after this round.
     func moveOn() { playback?.moveOn() }
 

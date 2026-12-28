@@ -44,6 +44,8 @@ public struct Playback: Equatable, Sendable {
     /// How far this part was followed. The rest can still change. Nil if it was followed
     /// to its end before, so that all of it has to stay.
     public var followed: Double? { pass == 1 && !isGoingBack ? distance : nil }
+    /// The meters along the line it is on, which can be the way back.
+    public var place: (distance: Double, isGoingBack: Bool) { (distance, isGoingBack) }
     /// Whether there is something to skip before the next part.
     public var canMoveOn: Bool {
         hasNext && (isStaying ? waiting > 0 : !movesOn && part.passes.map { pass < $0 } ?? true)
@@ -91,6 +93,13 @@ public struct Playback: Equatable, Sendable {
         } else {
             trip.parts[index].route = old
         }
+    }
+
+    /// Goes on with another trip, which has to begin at this position. The speed stays.
+    public mutating func change(to trip: Trip) {
+        guard var new = Playback(trip) else { return }
+        new.velocity = velocity
+        self = new
     }
 
     /// Goes on with the next part after this round, or without waiting any longer.

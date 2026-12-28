@@ -6,29 +6,44 @@ import PearPortKit
 struct RoutePart: Identifiable, Equatable {
     /// The part between two points that were tapped.
     struct Leg: Equatable {
-        let start: Coordinate
+        fileprivate(set) var start: Coordinate
         /// The point that was tapped. The end can be moved to a place before it.
-        let destination: Coordinate
+        fileprivate(set) var destination: Coordinate
         fileprivate(set) var end: Coordinate
         fileprivate(set) var way: Way
         /// Its own way back, if one-way streets can make it different.
         var wayBack: Way?
         /// What comes after the end, if it was moved.
         fileprivate(set) var ahead: Way?
-        /// From a file, so that it stays the way it is.
-        var isFixed = false
+        /// Stays the way it is, because it is from a file or was already begun.
+        private(set) var isFixed = false
+        private(set) var isFromFile = false
         var isSearching = false
         var hasNoRoad = false
         /// The roads it was searched for, and the search that may change it.
         var roads: [MKDirectionsTransportType]?
         var search: UUID?
 
-        init(from start: Coordinate, to end: Coordinate, way: Way? = nil) {
+        init(from start: Coordinate, to end: Coordinate) {
             self.start = start
             self.destination = end
             self.end = end
-            self.way = way ?? Way(path: [start, end])
-            isFixed = way != nil
+            self.way = Way(path: [start, end])
+        }
+
+        init(_ way: Way, isFromFile: Bool = false) {
+            self.init(from: way.path[0], to: way.path.last!)
+            self.way = way
+            self.isFromFile = isFromFile
+            isFixed = true
+        }
+
+        /// Leads somewhere else, for which another road has to be found.
+        mutating func reroute(from start: Coordinate? = nil, to end: Coordinate? = nil) {
+            self.start = start ?? self.start
+            self.destination = end ?? destination
+            replace(with: Way(path: [self.start, destination]))
+            roads = nil
         }
 
         /// All of it, wherever it ends now.
@@ -63,12 +78,18 @@ struct RoutePart: Identifiable, Equatable {
     /// Whether it leaves the road at the end and goes to the point itself, for example in
     /// a parking lot.
     var endsAtPoint = false
-    /// The same for the start, because the part before ended there.
-    var startsAtPoint = false
+    /// Where the part before ends exactly, so that nobody jumps to the start of this one.
+    var entry: Coordinate?
 
     /// The line up to the first piece that is still being searched.
     private(set) var route: Route?
     private(set) var wayBack: Route?
+    /// The same with its turns.
+    private var way: Way?
+    private var returnWay: Way?
+    /// The searches of the loop that was smoothed, or is being smoothed.
+    private(set) var smoothed: [UUID?] = []
+    private(set) var isSmoothing = false
     /// Where the loop begins.
     private(set) var loopLeg: Int?
 
@@ -94,7 +115,7 @@ struct RoutePart: Identifiable, Equatable {
         let ready = legs.prefix { !$0.isSearching }
         var loop: (way: Int, point: Int)?
         if ready.count == legs.count, let last = legs.last {
-            if last.isFixed {
+            if last.isFromFile {
                 loop = Route.loop(in: last.way.path).map { (legs.count - 1, $0) }
             } else {
                 loop = stops.dropLast().firstIndex(of: last.end).map { ($0, 0) }
@@ -103,15 +124,17 @@ struct RoutePart: Identifiable, Equatable {
         var ways = ready.map(\.way)
         var waysBack = ready.reversed().map { $0.wayBack ?? $0.way.reversed }
         let legLoop = loop?.way
-        if startsAtPoint, let start, !ways.isEmpty {
-            ways.insert(Way(path: [start]), at: 0)
-            waysBack.append(Way(path: [start]))
+        if let entry, !ways.isEmpty {
+            ways.insert(Way(path: [entry]), at: 0)
+            waysBack.append(Way(path: [entry]))
             loop?.way += 1
         }
         if endsAtPoint, loop == nil, ready.count == legs.count, let end = legs.last?.end {
             ways.append(Way(path: [end]))
             waysBack.insert(Way(path: [end]), at: 0)
         }
+        way = ways.isEmpty ? nil : ways.dropFirst().reduce(ways[0], +)
+        returnWay = waysBack.isEmpty ? nil : waysBack.dropFirst().reduce(waysBack[0], +)
         route = Route(along: ways, loop: loop, keepsLimits: drivesAtLimit)
         wayBack = Route(along: waysBack, keepsLimits: drivesAtLimit)
         loopLeg = route?.isLoop == true ? legLoop ?? 0 : nil
@@ -120,9 +143,7 @@ struct RoutePart: Identifiable, Equatable {
     /// The piece at some meters from the start, and how far it was followed.
     func leg(at distance: Double) -> (index: Int, passed: Double)? {
         var start = 0.0
-        if startsAtPoint, let point = self.start, let first = legs.first {
-            start = point.distance(to: first.way.path[0])
-        }
+        if let entry, let first = legs.first { start = entry.distance(to: first.way.path[0]) }
         for (index, leg) in legs.enumerated() {
             if index > 0 { start += legs[index - 1].way.path.last!.distance(to: leg.way.path[0]) }
             if distance < start + leg.way.length || index == legs.count - 1 {
@@ -131,6 +152,73 @@ struct RoutePart: Identifiable, Equatable {
             start += leg.way.length
         }
         return nil
+    }
+}
+
+// MARK: Changing it
+
+extension RoutePart {
+    /// An empty part with the same settings.
+    init(like other: RoutePart, from start: Coordinate? = nil) {
+        self.init(
+            start: start, travel: other.travel, customSpeed: other.customSpeed,
+            keepsLimits: other.keepsLimits, followsRoads: other.followsRoads)
+    }
+
+    /// Everything that comes after some meters on the line. A loop goes on for one round.
+    func ahead(of distance: Double, isGoingBack: Bool) -> Way? {
+        guard let line = isGoingBack ? returnWay : way, distance < line.length else { return nil }
+        let rest = line.split(at: distance).after
+        guard !isGoingBack, let loopStart = route?.loopStart else { return rest }
+        return rest + line.split(at: loopStart).after
+    }
+
+    /// Lets the part begin somewhere else.
+    mutating func start(at point: Coordinate) {
+        if let first = legs.first, let start {
+            if first.isFixed || isClosed && legs.last!.end == start {
+                // The line or the loop stays where it is, and there is a way to it.
+                legs.insert(Leg(from: point, to: start), at: 0)
+            } else {
+                legs[0].reroute(from: point)
+            }
+        }
+        start = point
+    }
+
+    /// Returns the ways of a loop if they weren't smoothed yet.
+    mutating func beginSmoothing() -> (first: Int, ways: [Way], searches: [UUID?])? {
+        guard followsRoads, !isSearching, let loopLeg, legs.count - loopLeg > 1,
+            !legs[loopLeg...].contains(where: \.isFixed)
+        else { return nil }
+        let searches = legs[loopLeg...].map(\.search)
+        guard smoothed != searches else { return nil }
+        smoothed = searches
+        isSmoothing = true
+        return (loopLeg, legs[loopLeg...].map(\.way), searches)
+    }
+
+    /// Takes over the smooth loop, unless there is another one by now. `places` are the
+    /// points that moved. Returns the new start of the loop if it did.
+    mutating func endSmoothing(
+        _ searches: [UUID?], ways: [Way], places: [Int: Coordinate], isAllowed: Bool
+    ) -> Coordinate? {
+        guard smoothed == searches else { return nil }
+        isSmoothing = false
+        guard isAllowed, let first = loopLeg, legs[first...].map(\.search) == searches else { return nil }
+        for (index, way) in ways.enumerated() {
+            let leg = first + index
+            legs[leg].start = places[index] ?? legs[leg].start
+            legs[leg].destination = places[(index + 1) % ways.count] ?? legs[leg].destination
+            legs[leg].replace(with: way)
+        }
+        guard let start = places[0] else { return nil }
+        if first > 0, !legs[first - 1].isFixed {
+            legs[first - 1].reroute(to: start)
+        } else if first > 0 {
+            legs.insert(Leg(from: legs[first - 1].end, to: start), at: first)
+        }
+        return start
     }
 }
 
@@ -143,6 +231,8 @@ struct RouteDrawing: Equatable {
         var isPending = false
         /// Belongs to a part that isn't selected.
         var isFaded = false
+        /// Was followed before the course changed.
+        var isTrail = false
     }
 
     var lines: [Line] = []

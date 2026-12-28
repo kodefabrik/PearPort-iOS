@@ -107,12 +107,37 @@ public struct Way: Equatable, Sendable {
         return best
     }
 
+    // MARK: Loops
+
+    /// Two places before and after a point between two ways. A shorter way between them can
+    /// show that the point is beside the road.
+    public static func surroundings(of before: Way, _ after: Way, isWide: Bool) -> (start: Double, end: Double) {
+        func reach(_ way: Way) -> Double { isWide ? min(way.length * 0.9, 1500) : min(way.length / 2, 250) }
+        return (before.length - reach(before), reach(after))
+    }
+
+    /// Passes a point that is beside the road, instead of going there and back. Uses the
+    /// direct way between its surroundings. Returns nil if the point is on the way, or so
+    /// far from it that someone meant to go there.
+    public static func passing(
+        _ before: Way, _ after: Way, from start: Double, to end: Double, by direct: Way
+    ) -> (before: Way, after: Way)? {
+        let head = before.split(at: start).before
+        let tail = after.split(at: end).after
+        guard direct.length < before.length - start + end - 4,
+            let place = direct.nearest(to: before.path.last!, after: 0), place.gap < 60,
+            !direct.turnsBack(after: head), !tail.turnsBack(after: direct)
+        else { return nil }
+        let (first, second) = direct.split(at: place.distance)
+        return (head + first, second + tail)
+    }
+
     /// Whether going on along this way means turning round on the spot first.
-    public func turnsBack(after other: Way) -> Bool {
+    public func turnsBack(after other: Way, within reach: Double = 25) -> Bool {
         guard length > 0, other.length > 0 else { return false }
         // Over a few meters, because streets are drawn with small corners.
-        let before = other.point(at: max(other.length - 25, 0)).course(to: other.path.last!)
-        let after = path[0].course(to: point(at: min(25, length)))
+        let before = other.point(at: max(other.length - reach, 0)).course(to: other.path.last!)
+        let after = path[0].course(to: point(at: min(reach, length)))
         return before.turn(to: after) > 135
     }
 }

@@ -84,24 +84,38 @@ struct ActionTile: View {
         Button {
             Task { await action() }
         } label: {
-            VStack(spacing: 3) {
-                Group {
-                    if activity == nil {
-                        Image(systemName: systemImage).font(.system(size: 17, weight: .semibold))
-                    } else {
-                        ProgressView().controlSize(.small).tint(isMain ? .white : color)
-                    }
-                }
-                .frame(height: 20)
-                Text(activity ?? title)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, minHeight: 40)
+            TileLabel(
+                title: activity ?? title, systemImage: activity == nil ? systemImage : nil,
+                spinner: isMain ? .white : color)
         }
         .buttonBorderShape(.roundedRectangle(radius: 16))
         .tint(color)
         .allowsHitTesting(activity == nil)
+    }
+}
+
+/// What is on a wide button.
+struct TileLabel: View {
+    let title: String
+    /// Without one, it is busy.
+    let systemImage: String?
+    var spinner = Color.white
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Group {
+                if let systemImage {
+                    Image(systemName: systemImage).font(.system(size: 17, weight: .semibold))
+                } else {
+                    ProgressView().controlSize(.small).tint(spinner)
+                }
+            }
+            .frame(height: 20)
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, minHeight: 40)
     }
 }
 

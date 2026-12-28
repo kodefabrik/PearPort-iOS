@@ -38,9 +38,33 @@ enum Directions {
         let rest = await way(from: stretch.path.last!, to: end, on: roads)
         return rest.map { stretch + $0 } ?? found
     }
+
+    /// Leads past the point between two ways if it is beside the road, so that a loop
+    /// doesn't drive out to it in every round.
+    static func passing(
+        _ before: Way, _ after: Way, on roads: [MKDirectionsTransportType]
+    ) async -> (before: Way, after: Way)? {
+        // Someone who turns the corner there is on the road already.
+        guard after.turnsBack(after: before, within: 6) || before.isDetour || after.isDetour else { return nil }
+        for isWide in [false, true] {
+            // Far from the point, only a detour is worth another question.
+            guard !isWide || before.isDetour || after.isDetour else { return nil }
+            let (start, end) = Way.surroundings(of: before, after, isWide: isWide)
+            let from = before.split(at: start).after.path[0]
+            let to = after.split(at: end).after.path[0]
+            if let direct = await way(from: from, to: to, on: roads),
+                let found = Way.passing(before, after, from: start, to: end, by: direct) {
+                return found
+            }
+        }
+        return nil
+    }
 }
 
 extension Way {
+    /// Much longer than it is far.
+    fileprivate var isDetour: Bool { length > path[0].distance(to: path.last!) * 2.5 + 100 }
+
     /// Apple's directions have a step for every turn.
     fileprivate init(_ route: MKRoute) {
         let path = route.polyline.coordinates

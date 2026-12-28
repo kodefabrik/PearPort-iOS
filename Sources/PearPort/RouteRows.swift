@@ -214,29 +214,6 @@ struct SpeedTile: View {
     }
 }
 
-/// Lengths, times and speeds the way they are shown everywhere.
-enum RouteText {
-    static func distance(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
-    }
-
-    static func speed(_ kilometersPerHour: Double) -> String {
-        "\(kilometersPerHour.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))) km/h"
-    }
-
-    static func time(_ seconds: Double) -> String {
-        let duration = Duration.seconds(seconds.rounded())
-        let units: Set<Duration.UnitsFormatStyle.Unit> =
-            duration < .seconds(60) ? [.seconds] : [.days, .hours, .minutes]
-        return duration.formatted(.units(allowed: units, width: .abbreviated))
-    }
-
-    static func describe(_ extent: Extent) -> String {
-        "\(distance(extent.meters)), \(time(extent.seconds))"
-    }
-}
-
 extension Travel {
     var symbol: String {
         switch self {

@@ -189,7 +189,7 @@ extension MapController {
         view.removeOverlays(view.overlays)
         for line in drawing.lines {
             let overlay = RouteLine(coordinates: line.path.map(\.onMap), count: line.path.count)
-            overlay.color = line.isLoop ? .systemGreen : .systemBlue
+            overlay.color = line.isTrail ? .systemGray : line.isLoop ? .systemGreen : .systemBlue
             overlay.alpha = line.isPending ? 0.35 : line.isFaded ? 0.55 : 1
             view.addOverlay(overlay, level: .aboveRoads)
         }

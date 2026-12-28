@@ -42,11 +42,9 @@ struct PlaceCard: View {
 
     private var subtitle: String? {
         if isSet { return "Location of this iPhone" }
-        guard let here = simulator.place?.coordinate ?? simulator.realLocation?.coordinate else { return nil }
-        let meters = Coordinate(here).distance(to: Coordinate(place.coordinate))
-        let distance = Measurement(value: meters, unit: UnitLength.meters)
-        guard distance.value > 20 else { return nil }
-        return "\(distance.formatted(.measurement(width: .abbreviated, usage: .road))) away"
+        guard let here = simulator.knownLocation else { return nil }
+        let meters = here.distance(to: Coordinate(place.coordinate))
+        return meters > 20 ? "\(RouteText.distance(meters)) away" : nil
     }
 
     // MARK: Action

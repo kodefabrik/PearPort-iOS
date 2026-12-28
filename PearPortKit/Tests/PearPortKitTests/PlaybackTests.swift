@@ -16,7 +16,7 @@ private let line = Route([point(east: 0), point(east: 30), point(east: 100)])!
 private let square = Route([
     point(east: 0), point(east: 100), point(east: 100, north: 100), point(east: 0, north: 100),
     point(east: 0),
-])!
+], loop: 0)!
 
 private func east(_ playback: Playback) -> Double { playback.position.coordinate.longitude * degree }
 
@@ -46,11 +46,14 @@ struct RouteTests {
     }
 
     @Test func closesASmallGap() {
-        let open = Route([
+        let line = [
             point(east: 0), point(east: 100), point(east: 100, north: 100), point(east: 0, north: 20),
-        ])!
-        #expect(open.isLoop)
-        #expect(open.points.last == open.points.first)
+        ]
+        #expect(Route.loop(in: line) == 0)
+        let route = Route(line, loop: 0)!
+        #expect(route.isLoop && route.points.last == route.points.first)
+        // Only if it is meant to be one: coming home isn't a loop.
+        #expect(!Route(line)!.isLoop)
     }
 
     @Test func connectsTheEndToAnyPoint() {
@@ -461,6 +464,32 @@ struct WayTests {
         #expect(abs(near.distance / north.length - 0.5) < 0.001 && abs(near.gap - 111) < 1)
     }
 
+    @Test func passesAPointBesideTheRoad() {
+        // The point is 40 meters south of a street, at the end of a driveway.
+        let before = Way(path: [point(east: 0), point(east: 300), point(east: 300, north: -40)])
+        let after = Way(path: [point(east: 300, north: -40), point(east: 300), point(east: 700)])
+        let (start, end) = Way.surroundings(of: before, after, isWide: false)
+        #expect(abs(start - 170) < 0.01 && abs(end - 220) < 0.01)
+        let direct = Way(path: [point(east: 170), point(east: 480)])
+        let passing = Way.passing(before, after, from: start, to: end, by: direct)!
+        #expect(abs(passing.before.length - 300) < 0.01 && abs(passing.after.length - 400) < 0.01)
+        #expect(passing.before.path.last == passing.after.path.first)
+        #expect(!passing.after.turnsBack(after: passing.before))
+
+        // On the way already, so that there is nothing to change.
+        let (west, east) = way.split(at: 400)
+        let middle = Way.surroundings(of: west, east, isWide: false)
+        let same = Way(path: [point(east: middle.start), point(east: 400 + middle.end)])
+        #expect(Way.passing(west, east, from: middle.start, to: middle.end, by: same) == nil)
+
+        // 90 meters into a side street: someone wants to go there.
+        let far = Way(path: [point(east: 0), point(east: 300), point(east: 300, north: -90)])
+        let back = Way(path: [point(east: 300, north: -90), point(east: 300), point(east: 700)])
+        let wide = Way.surroundings(of: far, back, isWide: false)
+        let past = Way(path: [point(east: wide.start), point(east: 300 + wide.end - 90)])
+        #expect(Way.passing(far, back, from: wide.start, to: wide.end, by: past) == nil)
+    }
+
     @Test func noticesTurningOnTheSpot() {
         let back = Way(path: [point(east: 1000), point(east: 0)])
         let on = Way(path: [point(east: 1000), point(east: 1500), point(east: 1500, north: 20), point(east: 0, north: 20)])
@@ -584,16 +613,16 @@ struct PaceTests {
     @Test func switchesOnTheWay() {
         // In the second round of a loop, whose line has to stay.
         let path = Way(path: square.points)
-        var part = Trip.Part(route: Route(along: [path])!, speed: 10, rounds: nil)
+        var part = Trip.Part(route: Route(along: [path], loop: (way: 0, point: 0))!, speed: 10, rounds: nil)
         var playback = Playback(Trip(parts: [part]))!
         playback.advance(by: 45)
         let place = playback.position
-        part.route = drive([path])
+        part.route = drive([path], loop: (way: 0, point: 0))
         playback.update(Trip(parts: [part]))
         #expect(playback.position == place && playback.followed == nil)
         playback.advance(by: 0.5)
         #expect(playback.speed > 0 && playback.speed < 1.5)
-        part.route = Route(along: [path])!
+        part.route = Route(along: [path], loop: (way: 0, point: 0))!
         playback.update(Trip(parts: [part]))
         #expect(playback.speed == 10)
     }
@@ -607,6 +636,20 @@ struct PaceTests {
             while playback.index == 0 { playback.advance(by: 0.1) }
             #expect(range.contains(playback.speed * 3.6), "\(playback.speed * 3.6)")
         }
+    }
+
+    @Test func keepsTheSpeedOnAnotherTrip() {
+        var playback = Playback(Trip(parts: [.init(route: corner, speed: 1)]))!
+        playback.advance(by: 15)
+        let (speed, place) = (playback.speed, playback.position.coordinate)
+        #expect(speed > 13 && !playback.place.isGoingBack && playback.place.distance > 100)
+        let on = drive([Way(path: [place, point(east: 390), point(east: 390, north: -300)])])
+        playback.change(to: Trip(parts: [.init(route: on, speed: 1)]))
+        #expect(playback.position.coordinate == place && playback.speed == speed)
+        playback.advance(by: 0.5)
+        #expect(playback.position.coordinate.distance(to: place) < 8 && playback.speed > 12)
+        playback.change(to: Trip(parts: []))
+        #expect(playback.speed > 12)
     }
 
     @Test func leavesRoomToBrake() {
