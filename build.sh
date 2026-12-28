@@ -4,7 +4,7 @@
 #   ./build.sh sdk <Xcode.xip>   once: take the iOS SDK out of Xcode 27.3 (needs 10 GB free, keeps 3.5)
 #   ./build.sh login             once: sign in with the Apple account for test builds
 #   ./build.sh                   build, sign and install on the connected iPhone
-#   ./build.sh image             install Apple's developer image, again after every restart of the iPhone
+#   ./build.sh image             install Apple's developer image, which contains the location service
 #   ./build.sh pair              give the installed app its pairing record
 #   ./build.sh compile           only build, needs no iPhone and no login
 #   ./build.sh test              run the tests

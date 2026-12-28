@@ -2,7 +2,7 @@
 name = "pearport-core"
 version = "0.1.0"
 edition = "2024"
-description = "Connects PearPort to the developer service of the iPhone it runs on"
+description = "Installs the developer image on the iPhone PearPort runs on"
 license-file = "../LICENSE"
 publish = false
 
@@ -13,7 +13,7 @@ crate-type = ["staticlib", "rlib"]
 nix = { version = "0.31", default-features = false, features = ["net"] }
 plist = "1.8"
 socket2 = { version = "0.6", features = ["all"] }
-tokio = { version = "1", features = ["fs", "macros", "net", "rt", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "macros", "net", "rt", "time"] }
 
 # Its interface changes between versions, so one commit is pinned.
 # "rustcrypto" is pure Rust: nothing has to be compiled with Apple's C headers.
@@ -24,9 +24,7 @@ default-features = false
 features = [
     "core_device_proxy",
     "cryptexd",
-    "dvt",
     "heartbeat",
-    "location_simulation",
     "rustcrypto",
     "tunnel_tcp_stack",
 ]

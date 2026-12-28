@@ -16,37 +16,29 @@ actor TestService {
     private static let framework =
         "/System/Developer/Library/Frameworks/XCUIAutomation.framework/XCUIAutomation"
 
+    private static let automation = "UI automation"
+
     private var session: Session?
     private var automationIsOn = false
 
-    /// Sets the location. The first time, iOS asks for the passcode to allow UI
-    /// automation, because the service refuses to change anything without it.
+    /// Sets the location. The service refuses that without UI automation, for which iOS
+    /// asks for the passcode the first time after a restart. If it isn't entered, a
+    /// location that was set before stays.
     func set(_ location: CLLocation) async throws {
         let session = try await open()
         if automationIsOn, (try? await send(location, to: session)) != nil { return }
 
-        // It can also be switched off in between, with the volume buttons.
+        // Automation is still off, or was switched off with the volume buttons.
         automationIsOn = false
         do {
             try await allowAutomation(in: session)
-        } catch {
-            // The connection may be the problem, so the next try starts with a new one.
+            automationIsOn = true
+            try await send(location, to: session)
+        } catch let failure as Failure where failure.reason == .connectionLost {
+            // The next try starts with a new connection.
             close()
-            throw error
+            throw failure
         }
-        automationIsOn = true
-        try await send(location, to: session)
-    }
-
-    /// The location the service simulates now, if any.
-    func current() async throws -> CLLocation? {
-        guard let session else { return nil }
-        let answer: Reply<CLLocation> = try await answer("Current location", within: .seconds(5)) {
-            reply in
-            session.calls.getSimulatedLocation { reply(.success(Reply(value: $0, error: $1))) }
-        }
-        if let error = answer.error { throw Self.failure("Current location", error) }
-        return answer.value
     }
 
     /// Ends the connection. The service then clears the location and switches UI
@@ -80,7 +72,7 @@ actor TestService {
 
     private func allowAutomation(in session: Session) async throws {
         // Leaves time to type the passcode. The call blocks, so it gets its own thread.
-        let _: Bool = try await answer("UI automation", within: .seconds(120)) { reply in
+        let _: Bool = try await answer(Self.automation, within: .seconds(120)) { reply in
             Thread.detachNewThread {
                 reply(Result {
                     try session.calls.enableAutomationMode()
@@ -107,7 +99,7 @@ actor TestService {
     private static func loadSessionType() throws -> any SessionType {
         guard dlopen(framework, RTLD_NOW) != nil else {
             let reason = dlerror().map { String(cString: $0) } ?? "no reason given"
-            throw Failure("Developer image missing or not usable: \(reason)")
+            throw Failure("Test framework: \(reason)", reason: .imageMissing)
         }
         guard let type = NSClassFromString("XCTRunnerDaemonSession") else {
             throw Failure("Test framework: the session class is missing.")
@@ -118,7 +110,6 @@ actor TestService {
             #selector(getter: (any SessionCalls).connection),
             #selector((any SessionCalls).enableAutomationMode),
             #selector((any SessionCalls).setSimulatedLocation(_:completion:)),
-            #selector((any SessionCalls).getSimulatedLocation(reply:)),
         ]
         let missing =
             calls.filter { class_getInstanceMethod(type, $0) == nil }
@@ -158,7 +149,11 @@ actor TestService {
     /// Names the step, and keeps Apple's domain and code, which say more than the text.
     private static func failure(_ step: String, _ error: (any Error)?) -> Failure {
         guard let error = error as NSError? else { return Failure("\(step): refused without a reason") }
-        return Failure("\(step): \(error.localizedDescription) (\(error.domain) \(error.code))")
+        // The range Apple reserves for XPC connections.
+        let isLost = error.domain == NSCocoaErrorDomain && (4096...4224).contains(error.code)
+        return Failure(
+            "\(step): \(error.localizedDescription) (\(error.domain) \(error.code))",
+            reason: isLost ? .connectionLost : step == automation ? .notAllowed : .other)
     }
 }
 
@@ -198,9 +193,6 @@ private struct Session: @unchecked Sendable {
     @objc(setSimulatedLocation:completion:)
     func setSimulatedLocation(
         _ location: CLLocation, completion: @escaping @Sendable (Bool, (any Error)?) -> Void)
-
-    @objc(getSimulatedLocationWithReply:)
-    func getSimulatedLocation(reply: @escaping @Sendable (CLLocation?, (any Error)?) -> Void)
 }
 
 @objc private protocol SessionConnection {

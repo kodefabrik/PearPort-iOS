@@ -1,56 +1,43 @@
+import MapKit
 import SwiftUI
 
-/// A plain screen for testing the connection. The map replaces it later.
+/// The map, with a sheet over it and buttons that follow the sheet.
 struct ContentView: View {
-    @State private var test = ConnectionTest()
+    @State private var map = MapController()
+    @State private var simulator = Simulator()
+    @State private var position = SheetPosition()
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Without network") {
-                    LabeledContent("Reported", value: reported)
-                    Button("Set to Eiffel Tower") {
-                        Task { await test.setLocationWithoutNetwork() }
-                    }
-                    Button("Check") { Task { await test.checkWithoutNetwork() } }
-                    Button("Clear") { Task { await test.clearLocationWithoutNetwork() } }
-                }
-                Section("Over Wi-Fi") {
-                    Button("Connect") { Task { await test.connect() } }
-                    Button("Install Developer Image") { Task { await test.installImage() } }
-                        .disabled(!test.isConnected)
-                    Button("Disconnect", role: .destructive) { Task { await test.disconnect() } }
-                        .disabled(!test.isConnected)
-                    Button("Set to Eiffel Tower") { Task { await test.setLocation() } }
-                        .disabled(!test.isConnected)
-                    Button("Clear") { Task { await test.clearLocation() } }
-                        .disabled(!test.isConnected)
-                }
-                Section("Log") {
-                    ForEach(test.log.indices.reversed(), id: \.self) { index in
-                        Text(test.log[index])
-                            .font(.footnote.monospaced())
-                            .textSelection(.enabled)
-                    }
-                }
+        MapView(controller: map)
+            .ignoresSafeArea()
+            .overlay { FloatingControls(map: map, simulator: simulator, position: position) }
+            .sheet(isPresented: .constant(true)) {
+                PlaceSheet(map: map, simulator: simulator, position: position)
             }
-            .disabled(test.isBusy)
-            .navigationTitle("PearPort")
-            .toolbar {
-                if test.isBusy { ProgressView() }
-                Menu("More", systemImage: "ellipsis") {
-                    Button("Copy Log", systemImage: "doc.on.doc") {
-                        UIPasteboard.general.string = test.log.joined(separator: "\n")
-                    }
-                    Button("Clear Log", systemImage: "trash", role: .destructive) { test.clearLog() }
-                }
+            .onAppear { map.coveredFraction = SheetPosition.middle }
+            .sensoryFeedback(.impact, trigger: map.pinsDropped)
+            .onChange(of: map.selection) { _, place in simulator.update(place) }
+            .sensoryFeedback(trigger: simulator.place) { old, new in
+                guard let new else { return .impact(weight: .light) }
+                return new.isSamePoint(as: old) ? nil : .success
             }
-        }
     }
+}
 
-    private var reported: String {
-        guard let coordinate = test.reported?.coordinate else { return "Unknown" }
-        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(4))
-        return "\(coordinate.latitude.formatted(format)), \(coordinate.longitude.formatted(format))"
-    }
+private struct MapView: UIViewRepresentable {
+    let controller: MapController
+
+    func makeUIView(context: Context) -> MKMapView { controller.view }
+    func updateUIView(_ view: MKMapView, context: Context) {}
+}
+
+/// Where the sheet is. Separate from the views, because it changes with every frame of a
+/// drag and only the floating buttons need it.
+@MainActor @Observable
+final class SheetPosition {
+    /// The middle height, as a part of the screen.
+    static let middle = 0.4
+
+    /// The upper edge of the sheet on the screen.
+    var top = CGFloat.infinity
 }

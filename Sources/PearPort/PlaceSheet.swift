@@ -1,0 +1,179 @@
+import MapKit
+import SwiftUI
+
+/// The sheet over the map: search, or the place that is selected.
+struct PlaceSheet: View {
+    let map: MapController
+    let simulator: Simulator
+    let position: SheetPosition
+
+    @State private var search = PlaceSearch()
+    @State private var height = Self.small
+    @FocusState private var isTyping: Bool
+
+    private static let small = PresentationDetent.height(80)
+    private static let middle = PresentationDetent.fraction(SheetPosition.middle)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let place = map.selection {
+                PlaceCard(place: place, simulator: simulator) { map.deselect() }
+                    .transition(.blurReplace)
+            } else {
+                SearchField(text: $search.text, isTyping: $isTyping) { submit() }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 18)
+                suggestions
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(.smooth(duration: 0.25), value: map.selection == nil)
+        .background {
+            Color.clear
+                .ignoresSafeArea()
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
+                    position.top = $0
+                }
+        }
+        .onChange(of: map.pinsDropped) {
+            isTyping = false
+            height = Self.middle
+        }
+        .onChange(of: map.selection == nil) { _, isGone in
+            if isGone { height = Self.small }
+        }
+        .onChange(of: isTyping) { _, isTyping in
+            guard isTyping else { return }
+            search.prefer(map.view.region)
+            height = .large
+        }
+        .onChange(of: height) { _, height in
+            if height != .large { isTyping = false }
+        }
+        .presentationDetents([Self.small, Self.middle, .large], selection: $height)
+        .presentationBackgroundInteraction(.enabled)
+        .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled()
+        .problemAlert(simulator)
+    }
+
+    @ViewBuilder private var suggestions: some View {
+        if search.text.isEmpty {
+            ContentUnavailableView(
+                "Choose a Place", systemImage: "mappin.and.ellipse",
+                description: Text("Search, tap a place, or touch and hold the map."))
+        } else {
+            List {
+                if let place = search.coordinates {
+                    SuggestionRow(title: place.coordinateText, detail: "Coordinates") { open(place) }
+                }
+                ForEach(search.suggestions, id: \.self) { suggestion in
+                    SuggestionRow(title: suggestion.title, detail: suggestion.subtitle) {
+                        open(suggestion)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+        }
+    }
+
+    /// The search key opens the first suggestion.
+    private func submit() {
+        if let place = search.coordinates {
+            open(place)
+        } else if let first = search.suggestions.first {
+            open(first)
+        }
+    }
+
+    private func open(_ suggestion: MKLocalSearchCompletion) {
+        Task {
+            do {
+                if let place = try await search.place(for: suggestion) { open(place) }
+            } catch {
+                simulator.problem = .init(
+                    title: "Couldn't Open This Place", message: error.localizedDescription)
+            }
+        }
+    }
+
+    private func open(_ place: Place) {
+        search.text = ""
+        map.select(place)
+        map.show(place.coordinate)
+    }
+}
+
+private struct SearchField: View {
+    @Binding var text: String
+    let isTyping: FocusState<Bool>.Binding
+    let submit: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+            TextField("Search or enter coordinates", text: $text)
+                .focused(isTyping)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .onSubmit(submit)
+            if !text.isEmpty {
+                Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 46)
+        .background(.fill.tertiary, in: .capsule)
+        .contentShape(.capsule)
+        .onTapGesture { isTyping.wrappedValue = true }
+    }
+}
+
+private struct SuggestionRow: View {
+    let title: String
+    let detail: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                if !detail.isEmpty {
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+    }
+}
+
+extension View {
+    /// Shows what went wrong, with a way to repair it if there is one.
+    fileprivate func problemAlert(_ simulator: Simulator) -> some View {
+        let isPresented = Binding {
+            simulator.problem != nil
+        } set: { isPresented in
+            if !isPresented { simulator.problem = nil }
+        }
+        return alert(
+            simulator.problem?.title ?? "", isPresented: isPresented, presenting: simulator.problem
+        ) { problem in
+            if problem.needsImage {
+                Button("Install") { Task { await simulator.installImage() } }
+                Button("Cancel", role: .cancel) {}
+            }
+        } message: { problem in
+            Text(problem.message)
+        }
+    }
+}
