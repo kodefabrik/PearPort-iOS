@@ -202,8 +202,11 @@ extension RoutePart {
     func ahead(of distance: Double, isGoingBack: Bool) -> Way? {
         guard let line = isGoingBack ? returnWay : way, distance < line.length else { return nil }
         let rest = line.split(at: distance).after
-        guard !isGoingBack, let loopStart = route?.loopStart else { return rest }
-        return rest + line.split(at: loopStart).after
+        guard !isGoingBack else { return rest }
+        if let loopStart = route?.loopStart { return rest + line.split(at: loopStart).after }
+        // The road goes on after an end that was moved.
+        guard !endsAtPoint, let more = legs.last?.ahead else { return rest }
+        return rest + more
     }
 
     /// Lets the part begin somewhere else.

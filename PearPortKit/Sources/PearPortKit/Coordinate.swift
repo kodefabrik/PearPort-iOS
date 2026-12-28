@@ -21,6 +21,15 @@ public struct Coordinate: Hashable, Sendable {
         return 2 * 6_371_000 * asin(min(sqrt(a), 1))
     }
 
+    /// The point some meters away in a direction. Good enough for a few kilometers.
+    public func moved(by meters: Double, toward course: Double) -> Coordinate {
+        let degree = Coordinate(latitude: 0, longitude: 0).distance(to: Coordinate(latitude: 1, longitude: 0))
+        let (north, east) = (cos(course * .pi / 180) * meters, sin(course * .pi / 180) * meters)
+        return Coordinate(
+            latitude: latitude + north / degree,
+            longitude: longitude + east / (degree * max(cos(latitude * .pi / 180), 0.01)))
+    }
+
     /// The direction to another point in degrees: 0 is north, 90 is east.
     public func course(to other: Coordinate) -> Double {
         let (from, to) = (latitude * .pi / 180, other.latitude * .pi / 180)

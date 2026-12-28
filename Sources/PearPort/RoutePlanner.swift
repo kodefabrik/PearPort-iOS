@@ -19,6 +19,8 @@ final class RoutePlanner {
     private var trail: [[Coordinate]] = []
     /// The part that is left after changing the course, until there is a new place to go.
     private var openCourse: RoutePart.ID?
+    /// Where it ends, unless another end was chosen.
+    private var openEnd: Coordinate?
     /// Counts what can't be removed any more, so that it can be felt.
     private(set) var refusals = 0
     /// Lets a tap on the map change the trip while it is moving.
@@ -65,7 +67,10 @@ final class RoutePlanner {
     }
 
     /// Whether there is something ahead to give up.
-    var canChangeCourse: Bool { parts.count > 1 || parts[0].id != openCourse || parts[0].legs.count > 1 }
+    var canChangeCourse: Bool {
+        parts.count > 1 || parts[0].id != openCourse || parts[0].legs.count != 1
+            || parts[0].legs[0].end != openEnd
+    }
 
     /// What goes into a file. Nil while the way is still changing.
     var saved: [SavedPart]? {
@@ -274,7 +279,7 @@ final class RoutePlanner {
         if let end { leg.moveEnd(to: end) }
         parts[0].legs = [leg]
         parts[0].join()
-        openCourse = parts[0].id
+        (openCourse, openEnd) = (parts[0].id, leg.end)
         started = 1
         return trip
     }
@@ -471,13 +476,13 @@ final class RoutePlanner {
 
     private func findRoad(for index: Int, of part: Int, _ search: UUID) {
         let leg = parts[part].legs[index]
-        let previous = index > 0 ? parts[part].legs[index - 1] : part > 0 ? parts[part - 1].legs.last : nil
         let hasOneWayStreets = parts[part].hasOneWayStreets
+        let keepsForward = hasOneWayStreets && isOnTheWay(index, of: part)
         let roads = parts[part].roads
         Task {
-            let way = if hasOneWayStreets, let previous, let ahead = previous.ahead {
+            let way = if keepsForward, let before = await legBefore(search) {
                 await Directions.way(
-                    from: leg.start, to: leg.end, on: roads, after: previous.way, ahead: ahead)
+                    from: leg.start, to: leg.end, on: roads, after: before.way, ahead: before.ahead)
             } else {
                 await Directions.way(from: leg.start, to: leg.end, on: roads)
             }
@@ -487,6 +492,23 @@ final class RoutePlanner {
                 if let way { $0.replace(with: way) }
             }
             if way != nil, hasOneWayStreets { findWayBack(for: leg, on: roads, search) }
+        }
+    }
+
+    /// Whether the iPhone arrives at the start of a leg while it is moving.
+    private func isOnTheWay(_ index: Int, of part: Int) -> Bool {
+        if index > 0 { return part == current || parts[part].legs[index - 1].ahead != nil }
+        guard part > 0, !parts[part - 1].isClosed, !parts[part - 1].endsAtPoint else { return false }
+        return part == current + 1 || parts[part - 1].legs.last?.ahead != nil
+    }
+
+    /// The leg before the one with this search, as soon as its own road is found.
+    private func legBefore(_ search: UUID) async -> RoutePart.Leg? {
+        while true {
+            let legs = parts.flatMap(\.legs)
+            guard let index = legs.firstIndex(where: { $0.search == search }), index > 0 else { return nil }
+            if !legs[index - 1].isSearching { return legs[index - 1] }
+            try? await Task.sleep(for: .milliseconds(30))
         }
     }
 

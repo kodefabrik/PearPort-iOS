@@ -80,8 +80,27 @@ public struct Way: Equatable, Sendable {
         return place < length ? place : nil
     }
 
-    /// The meters to the first turn, not counting one at the start.
-    public var firstTurn: Double? { turns.map { distances[$0] }.first { $0 > 1 } }
+    /// Where someone could leave this way to go somewhere else, the nearest first: at its
+    /// turns, at a few places between them, and at its end.
+    public var exits: [Double] {
+        let turns = turns.map { distances[$0] }.filter { $0 > 25 }.prefix(4)
+        let others = [250, 600, 1200].filter { $0 < length }
+        return (turns + others + [length]).sorted().reduce(into: []) { exits, place in
+            if place - (exits.last ?? 0) > 25 { exits.append(place) }
+        }
+    }
+
+    /// The direction at the end, over the last meters.
+    public var lastCourse: Double { point(at: max(length - 25, 0)).course(to: path.last!) }
+
+    /// Begins at the place where someone is, if this way leads past it. Directions can begin
+    /// a few meters before that.
+    public func starting(near point: Coordinate) -> Way {
+        guard let place = split(at: min(length, 60)).before.nearest(to: point, after: 0), place.distance > 0.5,
+            place.gap < 15, place.distance < length
+        else { return self }
+        return split(at: place.distance).after
+    }
 
     /// The place on the line that is nearest to a point, not counting what was passed.
     public func nearest(to point: Coordinate, after passed: Double) -> (distance: Double, gap: Double)? {
@@ -130,6 +149,18 @@ public struct Way: Equatable, Sendable {
         else { return nil }
         let (first, second) = direct.split(at: place.distance)
         return (head + first, second + tail)
+    }
+
+    /// Whether a car can take this way after the other one, without turning on the spot at
+    /// the start or soon after it.
+    public func goesOn(after other: Way) -> Bool {
+        // Also over a few meters, because it can be just past the corner where it has to turn.
+        [25, 10, 4].allSatisfy { !turnsBack(after: other, within: $0) } && !path.indices.contains { index in
+            let place = distances[index]
+            guard place > 1, place < min(length - 1, 500) else { return false }
+            let before = point(at: max(place - 10, 0)).course(to: path[index])
+            return before.turn(to: path[index].course(to: point(at: min(place + 10, length)))) > 150
+        }
     }
 
     /// Whether going on along this way means turning round on the spot first.

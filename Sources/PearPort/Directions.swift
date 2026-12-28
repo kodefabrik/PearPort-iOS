@@ -4,39 +4,104 @@ import PearPortKit
 /// Asks Apple Maps for the way.
 @MainActor
 enum Directions {
-    /// Tries the next kind of road if there is no way on the first.
     static func way(
         from start: Coordinate, to end: Coordinate, on roads: [MKDirectionsTransportType]
     ) async -> Way? {
+        await ways(from: start, to: end, on: roads).first
+    }
+
+    /// Tries the next kind of road if there is no way on the first. The best way comes first,
+    /// and others only if they are asked for.
+    private static func ways(
+        from start: Coordinate, to end: Coordinate, on roads: [MKDirectionsTransportType], all: Bool = false
+    ) async -> [Way] {
         for kind in roads {
             let request = MKDirections.Request()
             request.source = MKMapItem(location: start.location, address: nil)
             request.destination = MKMapItem(location: end.location, address: nil)
             request.transportType = kind
-            let route = try? await MKDirections(request: request).calculate().routes.first
-            if let route, route.polyline.pointCount > 1 {
-                let way = Way(route)
+            request.requestsAlternateRoutes = all
+            let routes = (try? await MKDirections(request: request).calculate().routes) ?? []
+            let ways = routes.filter { $0.polyline.pointCount > 1 }.map { Way($0).starting(near: start) }
+            if let way = ways.first {
                 let limits = way.limits.map { "\(Int(($0.speed * 3.6).rounded()))" }.joined(separator: " ")
-                Log.write("Way found: \(route.steps.count) steps, \(way.turns.count) turns, limits \(limits)")
-                return way
+                Log.write("Way found: \(ways.count) to choose, \(way.turns.count) turns, limits \(limits)")
+                return ways
+            }
+        }
+        return []
+    }
+
+    /// The same for someone who is moving and can't turn on the spot. Apple doesn't know
+    /// which way they are going, so its best way can begin by turning round. Then they go on
+    /// ahead to a place from where there is another way.
+    static func way(
+        from start: Coordinate, to end: Coordinate, on roads: [MKDirectionsTransportType],
+        after before: Way, ahead: Way?
+    ) async -> Way? {
+        let found = await ways(from: start, to: end, on: roads, all: true)
+        if let way = found.first(where: { $0.goesOn(after: before) }) { return way }
+        guard var best = found.first else { return nil }
+
+        var road = ahead
+        if road.map({ $0.length < 500 }) ?? true {
+            let known = road.map { before + $0 } ?? before
+            if let more = await street(after: known, on: roads) { road = road.map { $0 + more } ?? more }
+        }
+        guard let road else { return best }
+        if let way = await leave(road, to: end, on: roads, exits: 5) { return way }
+
+        // Round the block, through the side street that is closer to the goal.
+        for exit in road.exits.prefix(2) {
+            let stretch = road.split(at: exit).before
+            let place = stretch.path.last!
+            let angle = place.course(to: end) - stretch.lastCourse
+            // Also a bit ahead, so that the way there doesn't lead back to the last corner.
+            let side = sin(angle * .pi / 180) < 0 ? -50.0 : 50
+            for side in [side, -side] {
+                guard let street = await street(after: stretch, turning: side, on: roads) else { continue }
+                if let way = await leave(street, to: end, on: roads, exits: 3) { return stretch + way }
+            }
+        }
+
+        Log.write("No way without turning round")
+        // At the next corner is still better than on the spot.
+        if let exit = road.exits.first {
+            let stretch = road.split(at: exit).before
+            if let way = await way(from: stretch.path.last!, to: end, on: roads) { best = stretch + way }
+        }
+        return best
+    }
+
+    /// Follows a road to the first place from where a way goes on without turning round.
+    private static func leave(
+        _ road: Way, to end: Coordinate, on roads: [MKDirectionsTransportType], exits: Int
+    ) async -> Way? {
+        // Apple only answers about 50 questions in a minute.
+        for exit in road.exits.prefix(exits) {
+            let stretch = road.split(at: exit).before
+            let place = stretch.path.last!
+            let ways = await ways(from: place, to: end, on: roads, all: true)
+            if let way = ways.first(where: { $0.goesOn(after: stretch) }) {
+                Log.write("Goes on for \(Int(exit)) m before it turns off")
+                return stretch + way
             }
         }
         return nil
     }
 
-    /// The same for someone who is moving and can't turn on the spot. If the way starts by
-    /// going back, it leads on to the next turn first.
-    static func way(
-        from start: Coordinate, to end: Coordinate, on roads: [MKDirectionsTransportType],
-        after before: Way, ahead: Way
+    /// The street that goes on where a way ends, or turns off there by some degrees. Nil if
+    /// there is none.
+    private static func street(
+        after before: Way, turning side: Double = 0, on roads: [MKDirectionsTransportType]
     ) async -> Way? {
-        let found = await way(from: start, to: end, on: roads)
-        guard let found, found.turnsBack(after: before), let turn = ahead.firstTurn, turn < 2000 else {
-            return found
+        let end = before.path.last!
+        for meters in side == 0 ? [500.0, 200] : [400] {
+            let ahead = end.moved(by: meters, toward: before.lastCourse + side)
+            let ways = await ways(from: end, to: ahead, on: roads, all: true)
+            if let way = ways.first(where: { $0.goesOn(after: before) }) { return way }
         }
-        let stretch = ahead.split(at: turn).before
-        let rest = await way(from: stretch.path.last!, to: end, on: roads)
-        return rest.map { stretch + $0 } ?? found
+        return nil
     }
 
     /// Leads past the point between two ways if it is beside the road, so that a loop

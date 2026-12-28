@@ -77,6 +77,7 @@ struct FloatingControls: View {
                 Button("Copy Log", systemImage: "doc.on.doc") {
                     UIPasteboard.general.string = Log.text
                 }
+                Button("Clear Log", systemImage: "trash", role: .destructive) { Log.clear() }
                 #endif
             } label: {
                 icon(map.style.symbol)

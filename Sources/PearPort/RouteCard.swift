@@ -136,12 +136,12 @@ struct RouteCard: View {
                 if player.playback?.canMoveOn == true {
                     ActionTile("Next", systemImage: "forward.end.fill", isMain: false) { player.moveOn() }
                 }
-                ActionTile("Change", systemImage: "arrow.triangle.branch", isMain: false) {
+                // Filled as long as a new place has to be chosen.
+                ActionTile("Change", systemImage: "arrow.triangle.branch", isMain: !planner.canChangeCourse) {
                     let isPlaying = player.state == .playing
-                    player.change(to: planner.changeCourse())
+                    if planner.canChangeCourse { player.change(to: planner.changeCourse()) }
                     planner.isEditing = isPlaying
                 }
-                .disabled(!planner.canChangeCourse)
                 EndMenu(planner: planner, player: player, simulator: simulator) {
                     TileLabel(title: "End", systemImage: "stop.fill")
                 }

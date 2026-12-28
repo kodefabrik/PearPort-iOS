@@ -490,6 +490,41 @@ struct WayTests {
         #expect(Way.passing(far, back, from: wide.start, to: wide.end, by: past) == nil)
     }
 
+    @Test func goesOnWithoutTurningRound() {
+        let before = Way(path: [point(east: 0), point(east: 300)])
+        #expect(Way(path: [point(east: 300), point(east: 500)]).goesOn(after: before))
+        #expect(Way(path: [point(east: 300), point(east: 300, north: 90)]).goesOn(after: before))
+        #expect(!Way(path: [point(east: 300), point(east: 100)]).goesOn(after: before))
+        // It is 6 meters past the corner, and would have to go back to it.
+        #expect(!Way(path: [point(east: 300), point(east: 294), point(east: 294, north: 90)]).goesOn(after: before))
+        // Forward at first, and then back the same way.
+        #expect(!Way(path: [point(east: 300), point(east: 400), point(east: 100)]).goesOn(after: before))
+        // Round a roundabout with a radius of 15 meters, and back.
+        let ring = (0...12).map { step in
+            let angle = Double(step) / 12 * 2 * .pi
+            return point(east: 365 - 15 * cos(angle), north: -15 * sin(angle))
+        }
+        #expect(Way(path: [point(east: 300)] + ring + [point(east: 300, north: 3)]).goesOn(after: before))
+    }
+
+    @Test func findsPlacesToLeave() {
+        let long = Way(path: [0, 10, 100, 110, 700, 2000].map { point(east: $0) }, turns: [1, 2, 3, 4])
+        let expected = [100.0, 250, 600, 700, 1200, 2000]
+        #expect(long.exits.count == expected.count)
+        #expect(zip(long.exits, expected).allSatisfy { abs($0 - $1) < 0.01 })
+        #expect(Way(path: [point(east: 0), point(east: 20)]).exits.isEmpty)
+    }
+
+    @Test func beginsWhereSomeoneIs() {
+        let way = Way(path: [point(east: 0), point(east: 200)])
+        #expect(abs(way.starting(near: point(east: 8, north: 2)).length - 192) < 0.01)
+        // Too far away to be meant.
+        #expect(way.starting(near: point(east: 8, north: 40)) == way)
+        #expect(way.starting(near: point(east: -5)) == way)
+        let moved = point(east: 100).moved(by: 50, toward: way.lastCourse)
+        #expect(moved.distance(to: point(east: 150)) < 0.1)
+    }
+
     @Test func noticesTurningOnTheSpot() {
         let back = Way(path: [point(east: 1000), point(east: 0)])
         let on = Way(path: [point(east: 1000), point(east: 1500), point(east: 1500, north: 20), point(east: 0, north: 20)])
