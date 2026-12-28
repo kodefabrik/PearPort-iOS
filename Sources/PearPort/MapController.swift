@@ -41,13 +41,17 @@ final class MapController: NSObject {
     @ObservationIgnored let view = MKMapView()
     /// How much of the screen the sheet covers at its middle height.
     @ObservationIgnored var coveredFraction = 0.0
+    /// Called after the pin was dragged, with the old and the new place.
+    @ObservationIgnored var pinMoved: (Place, Place) -> Void = { _, _ in }
     @ObservationIgnored private let pin = MKPointAnnotation()
+    @ObservationIgnored private let gestures: PinGestures
     @ObservationIgnored private var lookup: Task<Void, Never>?
     @ObservationIgnored private var hasFoundUser = false
     private static let styleKey = "mapStyle"
 
     override init() {
         style = UserDefaults.standard.string(forKey: Self.styleKey).flatMap(Style.init) ?? .standard
+        gestures = PinGestures(map: view, pin: pin)
         super.init()
         view.delegate = self
         view.preferredConfiguration = style.configuration
@@ -57,20 +61,29 @@ final class MapController: NSObject {
         // Places on the map can be tapped, as in Apple Maps.
         view.selectableMapFeatures = .pointsOfInterest
 
-        let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))
-        press.minimumPressDuration = 0.4
-        press.delegate = self
-        view.addGestureRecognizer(press)
+        gestures.dropped = { [unowned self] in select(Place($0)) }
+        gestures.dragged = { [unowned self] coordinate in
+            guard let old = selection else { return }
+            let new = Place(coordinate)
+            hold(new)
+            pinMoved(old, new)
+        }
+        gestures.released = { [unowned self] isNewPin in
+            if isNewPin { moveOutFromUnderSheet(view.convert(pin.coordinate, toPointTo: view)) }
+        }
     }
 
     /// Puts the pin on a place and finds out what is missing about it.
     func select(_ place: Place) {
-        selection = place
         pinsDropped += 1
+        hold(place)
+    }
+
+    private func hold(_ place: Place) {
+        selection = place
         pin.coordinate = place.coordinate
         pin.title = place.label
-        view.addAnnotation(pin)
-        // A pin can only be dragged while it is selected.
+        if !view.annotations.contains(where: { $0 === pin }) { view.addAnnotation(pin) }
         view.selectAnnotation(pin, animated: true)
 
         lookup?.cancel()
@@ -112,13 +125,6 @@ final class MapController: NSObject {
         show(reportedLocation.coordinate)
     }
 
-    @objc private func pressed(_ press: UILongPressGestureRecognizer) {
-        guard press.state == .began else { return }
-        let point = press.location(in: view)
-        select(Place(view.convert(point, toCoordinateFrom: view)))
-        moveOutFromUnderSheet(point)
-    }
-
     /// The sheet opens when a place is selected and could cover it.
     private func moveOutFromUnderSheet(_ point: CGPoint) {
         let free = view.bounds.height * (1 - coveredFraction)
@@ -134,19 +140,11 @@ extension MapController: MKMapViewDelegate {
         let marker = mapView.dequeueReusableAnnotationView(withIdentifier: "pin") as? MKMarkerAnnotationView
             ?? MKMarkerAnnotationView(annotation: pin, reuseIdentifier: "pin")
         marker.annotation = pin
-        marker.isDraggable = true
         marker.animatesWhenAdded = true
         marker.displayPriority = .required
         // The sheet shows the name, and here the blue dot would cover it.
         marker.titleVisibility = .hidden
         return marker
-    }
-
-    func mapView(
-        _ mapView: MKMapView, annotationView view: MKAnnotationView,
-        didChange newState: MKAnnotationView.DragState, fromOldState oldState: MKAnnotationView.DragState
-    ) {
-        if newState == .ending { select(Place(pin.coordinate)) }
     }
 
     func mapView(_ mapView: MKMapView, didSelect annotation: any MKAnnotation) {
@@ -162,17 +160,5 @@ extension MapController: MKMapViewDelegate {
         guard !hasFoundUser, reportedLocation != nil else { return }
         hasFoundUser = true
         if selection == nil { showReportedLocation() }
-    }
-}
-
-extension MapController: UIGestureRecognizerDelegate {
-    /// Pressing the pin itself starts dragging it instead of dropping a new one.
-    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        var view = touch.view
-        while let current = view {
-            if current is MKAnnotationView { return false }
-            view = current.superview
-        }
-        return true
     }
 }

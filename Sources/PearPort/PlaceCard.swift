@@ -101,11 +101,12 @@ struct PlaceCard: View {
                 Text(simulator.activity ?? title)
                     .font(.footnote.weight(.semibold))
             }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(color, in: .rect(cornerRadius: 16))
+            .frame(maxWidth: .infinity, minHeight: 40)
         }
-        .buttonStyle(PressedTileStyle())
+        // A plain red background turns pink on glass, the system's button doesn't.
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 16))
+        .tint(color)
         .allowsHitTesting(simulator.activity == nil)
     }
 
@@ -163,14 +164,6 @@ struct PlaceCard: View {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
         style.timeZone = zone
         return Date.now.formatted(style)
-    }
-}
-
-private struct PressedTileStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .animation(.smooth(duration: 0.15), value: configuration.isPressed)
     }
 }
 

@@ -19,8 +19,11 @@ final class Simulator: NSObject {
 
     @ObservationIgnored private let service = TestService()
     @ObservationIgnored private let locationManager = CLLocationManager()
-    /// Tried again after the developer image is installed.
+    /// The latest choice. Tried again after the developer image is installed.
     @ObservationIgnored private var wanted: Place?
+    /// What the service has accepted.
+    @ObservationIgnored private var confirmed: Place?
+    @ObservationIgnored private var isChanging = false
     @ObservationIgnored private var hasArrived = false
 
     override init() {
@@ -35,18 +38,56 @@ final class Simulator: NSObject {
     func teleport(to place: Place) async {
         guard activity == nil else { return }
         activity = "Teleporting"
-        defer { activity = nil }
+        await change(to: place)
+        activity = nil
+    }
+
+    /// Follows a pin that was dragged away from the place that is set. The screen changes
+    /// at once, so that it doesn't flicker while the service catches up.
+    func follow(from old: Place, to new: Place) async {
+        guard activity == nil, old.isSamePoint(as: place) else { return }
+        place = new
+        await change(to: new)
+    }
+
+    private func change(to place: Place) async {
         wanted = place
-        do {
-            try await service.set(CLLocation(latitude: place.latitude, longitude: place.longitude))
-            Log.write("Location set")
-            self.place = place
+        // The change that is running continues with the new place.
+        guard !isChanging else { return }
+        isChanging = true
+        let error = await catchUp()
+        isChanging = false
+
+        guard let wanted else {
+            // Stopped in the meantime.
+            await close()
+            return
+        }
+        if let error {
+            self.place = confirmed
+            show(error)
+        } else if !wanted.isSamePoint(as: self.place) {
+            self.place = wanted
+        }
+        if confirmed != nil {
             hasArrived = false
             stayAwake()
-        } catch {
-            Log.write("Teleport failed: \(error.localizedDescription)")
-            show(error)
         }
+    }
+
+    /// Sets the latest choice, until there is no newer one.
+    private func catchUp() async -> (any Error)? {
+        while let next = wanted, !next.isSamePoint(as: confirmed) {
+            do {
+                try await service.set(CLLocation(latitude: next.latitude, longitude: next.longitude))
+                confirmed = next
+                Log.write("Location set")
+            } catch {
+                Log.write("Teleport failed: \(error.localizedDescription)")
+                return error
+            }
+        }
+        return nil
     }
 
     /// Takes over the name of the place, which can be found after teleporting.
@@ -56,7 +97,14 @@ final class Simulator: NSObject {
 
     func stop() async {
         letSleep()
+        wanted = nil
         place = nil
+        // A change that is still running closes the connection when it is done.
+        if !isChanging { await close() }
+    }
+
+    private func close() async {
+        confirmed = nil
         await service.close()
         Log.write("Stopped")
     }
@@ -93,6 +141,7 @@ final class Simulator: NSObject {
                     + "Teleport again and enter it.")
         case .connectionLost:
             letSleep()
+            confirmed = nil
             place = nil
             problem = Problem(title: "Connection Lost", message: "Try again.\n\n\(details)")
         case .other, nil:
@@ -115,7 +164,7 @@ final class Simulator: NSObject {
 
 extension Simulator: @MainActor CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let place, activity == nil, let reported = locations.last else { return }
+        guard let place, !isChanging, let reported = locations.last else { return }
         let target = CLLocation(latitude: place.latitude, longitude: place.longitude)
         // The change takes a moment, so the old location doesn't count at first.
         if reported.distance(from: target) < 1000 {

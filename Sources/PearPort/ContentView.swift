@@ -14,9 +14,14 @@ struct ContentView: View {
             .sheet(isPresented: .constant(true)) {
                 PlaceSheet(map: map, simulator: simulator, position: position)
             }
-            .onAppear { map.coveredFraction = SheetPosition.middle }
+            .onAppear {
+                map.coveredFraction = SheetPosition.middle
+                map.pinMoved = { old, new in Task { await simulator.follow(from: old, to: new) } }
+            }
             .sensoryFeedback(.impact, trigger: map.pinsDropped)
-            .onChange(of: map.selection) { _, place in simulator.update(place) }
+            // The name can be found before or after the location is set.
+            .onChange(of: map.selection) { simulator.update(map.selection) }
+            .onChange(of: simulator.place) { simulator.update(map.selection) }
             .sensoryFeedback(trigger: simulator.place) { old, new in
                 guard let new else { return .impact(weight: .light) }
                 return new.isSamePoint(as: old) ? nil : .success
