@@ -5,8 +5,10 @@ import MapKit
 struct Place: Equatable, Sendable {
     let latitude: Double
     let longitude: Double
-    /// Missing until it is looked up.
+    /// Missing for a point that isn't a known place.
     var name: String?
+    /// These are missing until they are looked up. The address has several lines.
+    var street: String?
     var address: String?
     var timeZone: TimeZone?
 
@@ -18,7 +20,8 @@ struct Place: Equatable, Sendable {
 
     init(_ item: MKMapItem) {
         self.init(item.location.coordinate, name: item.name)
-        address = item.address?.fullAddress.replacing("\n", with: ", ")
+        address = item.addressRepresentations?.fullAddress(includingRegion: true, singleLine: false)
+            ?? item.address?.fullAddress
         timeZone = item.timeZone
     }
 
@@ -26,13 +29,16 @@ struct Place: Equatable, Sendable {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    var title: String { name ?? "Dropped Pin" }
+    var title: String { name ?? "Marked Location" }
 
-    /// The address, without repeating a title that is the beginning of it.
-    var subtitle: String {
-        guard let address else { return coordinateText }
-        let start = title + ", "
-        return address.hasPrefix(start) ? String(address.dropFirst(start.count)) : address
+    /// Tells places apart where the address isn't shown.
+    var label: String { name ?? street ?? title }
+
+    /// Opens the place in Apple Maps, or on its website.
+    var link: URL {
+        let coordinate = String(format: "%.6f,%.6f", latitude, longitude)
+        return URL(string: "https://maps.apple.com/")!
+            .appending(queryItems: [.init(name: "ll", value: coordinate), .init(name: "q", value: label)])
     }
 
     /// The coordinates the way Apple Maps shows them: 48.85840° N, 2.29450° E
@@ -55,7 +61,7 @@ struct Place: Equatable, Sendable {
         else { return self }
         let found = Place(item)
         var place = self
-        place.name = name ?? found.name
+        place.street = found.name
         place.address = found.address
         place.timeZone = found.timeZone
         return place

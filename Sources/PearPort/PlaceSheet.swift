@@ -17,7 +17,7 @@ struct PlaceSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             if let place = map.selection {
-                PlaceCard(place: place, simulator: simulator) { map.deselect() }
+                PlaceCard(place: place, map: map, simulator: simulator)
                     .transition(.blurReplace)
             } else {
                 SearchField(text: $search.text, isTyping: $isTyping) { submit() }

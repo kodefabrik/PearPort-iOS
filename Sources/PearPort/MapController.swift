@@ -11,9 +11,9 @@ final class MapController: NSObject {
 
         var symbol: String {
             switch self {
-            case .standard: "map"
+            case .standard: "map.fill"
             case .hybrid: "square.2.layers.3d"
-            case .satellite: "globe.americas"
+            case .satellite: "globe.americas.fill"
             }
         }
 
@@ -27,6 +27,8 @@ final class MapController: NSObject {
     }
 
     private(set) var selection: Place?
+    /// Where this iPhone reports to be, whether it is real or simulated.
+    private(set) var reportedLocation: CLLocation?
     /// Counts the pins, so that each one can be felt.
     private(set) var pinsDropped = 0
     var style: Style {
@@ -66,7 +68,7 @@ final class MapController: NSObject {
         selection = place
         pinsDropped += 1
         pin.coordinate = place.coordinate
-        pin.title = place.name
+        pin.title = place.label
         view.addAnnotation(pin)
         // A pin can only be dragged while it is selected.
         view.selectAnnotation(pin, animated: true)
@@ -77,7 +79,7 @@ final class MapController: NSObject {
             let found = await place.lookedUp()
             guard !Task.isCancelled else { return }
             selection = found
-            pin.title = found.name
+            pin.title = found.label
         }
     }
 
@@ -105,10 +107,9 @@ final class MapController: NSObject {
         view.setVisibleMapRect(area, edgePadding: padding, animated: true)
     }
 
-    /// Goes to the location this iPhone reports, whether it is real or simulated.
     func showReportedLocation() {
-        guard let location = view.userLocation.location else { return }
-        show(location.coordinate)
+        guard let reportedLocation else { return }
+        show(reportedLocation.coordinate)
     }
 
     @objc private func pressed(_ press: UILongPressGestureRecognizer) {
@@ -157,7 +158,8 @@ extension MapController: MKMapViewDelegate {
     }
 
     func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {
-        guard !hasFoundUser, userLocation.location != nil else { return }
+        reportedLocation = userLocation.location
+        guard !hasFoundUser, reportedLocation != nil else { return }
         hasFoundUser = true
         if selection == nil { showReportedLocation() }
     }

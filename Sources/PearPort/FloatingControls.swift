@@ -31,8 +31,8 @@ struct FloatingControls: View {
             }
             .animation(.smooth(duration: 0.3), value: simulator.place)
             .animation(.smooth(duration: 0.3), value: isInCard)
-            .padding(.horizontal, 16)
-            .padding(.bottom, min(covered, limit) + 12)
+            .padding(.horizontal, 22)
+            .padding(.bottom, min(covered, limit) + 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .opacity(1 - fade)
             .allowsHitTesting(fade == 0)
@@ -85,7 +85,7 @@ private struct StatusIsland: View {
                 HStack(spacing: 8) {
                     Image(systemName: "location.fill")
                         .foregroundStyle(.tint)
-                    Text(place.title)
+                    Text(place.label)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                 }
@@ -93,7 +93,7 @@ private struct StatusIsland: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Location is set to \(place.title)")
+            .accessibilityLabel("Location is set to \(place.label)")
 
             Button("Stop") { Task { await simulator.stop() } }
                 .font(.subheadline.weight(.semibold))

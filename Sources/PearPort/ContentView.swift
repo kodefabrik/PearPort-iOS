@@ -36,7 +36,7 @@ private struct MapView: UIViewRepresentable {
 @MainActor @Observable
 final class SheetPosition {
     /// The middle height, as a part of the screen.
-    static let middle = 0.4
+    static let middle = 0.45
 
     /// The upper edge of the sheet on the screen.
     var top = CGFloat.infinity
