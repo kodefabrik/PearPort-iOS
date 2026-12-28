@@ -1,0 +1,26 @@
+# Build output
+.build/
+.swiftpm/
+build/
+dist/
+target/
+xtool/
+*.ipa
+*.log
+
+# Apple tools, must not be redistributed
+*.xip
+*.xtoolsdk
+Xcode*.app/
+
+# Private: pairing records, certificates and login data
+private/
+*.mobiledevicepairing
+*.mobileprovision
+*.p12
+*.p8
+*.cer
+*.pem
+*.key
+
+.DS_Store
