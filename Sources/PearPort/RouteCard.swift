@@ -97,7 +97,6 @@ struct RouteCard: View {
             let left = playback.remaining.map { "\(RouteText.describe($0)) left" } ?? "no end"
             if player.state == .paused { return "Paused, \(left)" }
             if playback.isStaying { return "Waiting \(RouteText.time(playback.waiting)), \(left)" }
-            if playback.waiting > 0 { return "Red light, \(left)" }
             return left == "no end" ? "Goes on without end" : left
         }
         if planner.start == nil { return "Tap the map to set the start" }
@@ -204,7 +203,7 @@ struct RouteCard: View {
         HStack(spacing: 8) {
             ForEach(Travel.allCases, id: \.self) { travel in
                 SpeedTile(
-                    symbol: travel.symbol, text: RouteText.speed(travel.kilometersPerHour),
+                    symbol: travel.symbol, text: speedText(for: travel),
                     isSelected: planner.customSpeed == nil && planner.selected.travel == travel
                 ) { planner.choose(travel) }
                 .accessibilityLabel(travel.rawValue.capitalized)
@@ -215,6 +214,17 @@ struct RouteCard: View {
             ) { type(.speed) }
             .accessibilityLabel("Custom Speed")
         }
+    }
+
+    /// The usual speed, or that of the car right now if it keeps to the limits.
+    private func speedText(for travel: Travel) -> String {
+        guard travel == .drive, planner.selected.keepsLimits else {
+            return RouteText.speed(travel.kilometersPerHour)
+        }
+        guard planner.drivesAtLimit, player.state == .playing, planner.selected.id == player.part,
+            let playback = player.playback
+        else { return "Limit" }
+        return RouteText.speed((playback.speed * 3.6).rounded())
     }
 
     private func type(_ typing: Typing) {
@@ -237,6 +247,14 @@ struct RouteCard: View {
 
     private var partOptions: some View {
         VStack(spacing: 0) {
+            if planner.selected.travel == .drive {
+                Toggle(isOn: $planner.drivesAtLimit) {
+                    Text("Speed Limits")
+                    Text("Estimated, and slower in turns and roundabouts")
+                }
+                .padding(.vertical, 10)
+                Divider()
+            }
             RepeatRow(
                 rounds: $planner.rounds, isLoop: planner.selected.isClosed,
                 round: isActive && planner.selected.id == player.part ? player.playback?.round : nil)
@@ -259,12 +277,6 @@ struct RouteCard: View {
             }
             .padding(.vertical, 10)
             .disabled(player.playback != nil || isPreparing)
-            Divider()
-            Toggle(isOn: $planner.stopsAtLights) {
-                Text("Random Red Lights")
-                Text("Waits up to 40 seconds at some of the turns")
-            }
-            .padding(.vertical, 10)
         }
         .padding(.horizontal, 16)
         .background(.fill.quaternary, in: .rect(cornerRadius: 20))

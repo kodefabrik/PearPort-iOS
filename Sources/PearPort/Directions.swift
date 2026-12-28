@@ -16,8 +16,8 @@ enum Directions {
             let route = try? await MKDirections(request: request).calculate().routes.first
             if let route, route.polyline.pointCount > 1 {
                 let way = Way(route)
-                Log.write("Way found: \(route.steps.count) steps, \(way.turns.count) turns, "
-                    + "\(way.lights.count) possible lights")
+                let limits = way.limits.map { "\(Int(($0.speed * 3.6).rounded()))" }.joined(separator: " ")
+                Log.write("Way found: \(route.steps.count) steps, \(way.turns.count) turns, limits \(limits)")
                 return way
             }
         }
@@ -45,19 +45,23 @@ extension Way {
     fileprivate init(_ route: MKRoute) {
         let path = route.polyline.coordinates
         var turns: [Int] = []
-        var lights: [Int] = []
-        var last = 0
         // The first step begins at the start.
-        for (before, step) in zip(route.steps, route.steps.dropFirst()) {
+        for step in route.steps.dropFirst() {
             guard let start = step.polyline.coordinates.first,
-                let index = path[last...].firstIndex(where: { $0.isClose(to: start) })
+                let index = path[(turns.last ?? 0)...].firstIndex(where: { $0.isClose(to: start) })
             else { continue }
-            last = index
             turns.append(index)
-            // Several kilometers without a turn are probably a highway, which has none.
-            if before.distance < 3000, step.distance < 3000 { lights.append(index) }
         }
-        self.init(path: path, turns: turns, lights: lights)
+        let whole = Way(path: path, turns: turns)
+        guard route.transportType == .automobile else {
+            self = whole
+            return
+        }
+        // The first stretch begins at the start, too.
+        let starts = [0] + turns.filter { $0 > 0 && $0 < path.count - 1 }
+        let limits = Limit.estimates(
+            for: whole.lengths(from: starts), seconds: route.expectedTravelTime, hasHighways: route.hasHighways)
+        self.init(path: path, turns: turns, limits: zip(starts, limits).map { Limit(point: $0, speed: $1) })
     }
 }
 

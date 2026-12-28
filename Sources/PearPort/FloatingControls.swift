@@ -145,7 +145,6 @@ private struct RouteIsland: View {
     private var status: String {
         guard let playback = player.playback else { return "" }
         if playback.isStaying { return "Waiting \(RouteText.time(playback.waiting))" }
-        if playback.waiting > 0 { return "Red light" }
         return playback.remaining.map { "\(RouteText.distance($0.meters)) left" } ?? "Round \(playback.round)"
     }
 

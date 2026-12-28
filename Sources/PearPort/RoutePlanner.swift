@@ -19,7 +19,6 @@ final class RoutePlanner {
     private(set) var refusals = 0
     /// Lets a tap on the map change the trip while it is moving.
     var isEditing = false
-    var stopsAtLights: Bool { didSet { save(stopsAtLights, "stopsAtLights") } }
 
     /// Where the iPhone is on the trip right now.
     @ObservationIgnored var playback: () -> Playback? = { nil }
@@ -29,10 +28,10 @@ final class RoutePlanner {
         let first = RoutePart(
             travel: saved.string(forKey: "travel").flatMap(Travel.init) ?? .walk,
             customSpeed: saved.object(forKey: "customSpeed") as? Double,
+            keepsLimits: saved.object(forKey: "keepsLimits") as? Bool ?? true,
             followsRoads: saved.object(forKey: "followsRoads") as? Bool ?? true)
         parts = [first]
         selection = first.id
-        stopsAtLights = saved.bool(forKey: "stopsAtLights")
     }
 
     var start: Coordinate? { parts[0].start }
@@ -55,7 +54,7 @@ final class RoutePlanner {
             if part.isSearching { break }
         }
         guard !ready.isEmpty else { return nil }
-        return Trip(parts: ready, stopsAtLights: stopsAtLights, isGrowing: isSearching)
+        return Trip(parts: ready, isGrowing: isSearching)
     }
 
     var drawing: RouteDrawing {
@@ -102,7 +101,9 @@ final class RoutePlanner {
 
     private func clear() {
         let old = parts[0]
-        parts = [RoutePart(travel: old.travel, customSpeed: old.customSpeed, followsRoads: old.followsRoads)]
+        parts = [RoutePart(
+            travel: old.travel, customSpeed: old.customSpeed, keepsLimits: old.keepsLimits,
+            followsRoads: old.followsRoads)]
         selection = parts[0].id
         hasOrigin = false
         isEditing = false
@@ -132,7 +133,8 @@ final class RoutePlanner {
     func addPart() {
         guard let last = parts.last, !last.legs.isEmpty else { return }
         var part = RoutePart(
-            travel: last.travel, customSpeed: last.customSpeed, followsRoads: last.followsRoads)
+            travel: last.travel, customSpeed: last.customSpeed, keepsLimits: last.keepsLimits,
+            followsRoads: last.followsRoads)
         part.start = last.stops.last
         part.startsAtPoint = last.endsAtPoint && !last.isClosed
         // After going back, the iPhone isn't at the end any more.
@@ -148,11 +150,11 @@ final class RoutePlanner {
         let last = parts.count - 1
         if isLastPartUsedUp {
             refusals += 1
-        } else if let (leg, passed) = followedLeg, leg == parts[last].legs.count - 1 {
+        } else if let (leg, passed, lead) = followedLeg, leg == parts[last].legs.count - 1 {
             // Already on the way there, so the end can only come sooner.
             let way = parts[last].legs[leg].way
             let place = parts[last].legs[leg].whole.turningPlace(
-                after: passed, speed: parts[last].speed, keepsForward: parts[last].hasOneWayStreets)
+                after: passed, lead: lead, keepsForward: parts[last].hasOneWayStreets)
             if let place, place < way.length - 5 { moveEnd(to: place) } else { refusals += 1 }
         } else if !parts[last].legs.isEmpty {
             parts[last].legs.removeLast()
@@ -208,23 +210,23 @@ final class RoutePlanner {
         return playback.followed == nil
     }
 
-    /// The piece of the last part that the iPhone is on, or reaches in a moment.
-    private var followedLeg: (index: Int, passed: Double)? {
+    /// The piece of the last part that the iPhone is on or reaches in a moment, and the
+    /// meters it needs to react.
+    private var followedLeg: (index: Int, passed: Double, lead: Double)? {
         guard let playback = playback(), playback.part.id == parts.last!.id, let followed = playback.followed,
-            let soon = parts.last!.leg(at: Way.soon(after: followed, speed: playback.part.speed)),
+            let soon = parts.last!.leg(at: followed + playback.lead),
             !parts.last!.legs[soon.index].isSearching
         else { return nil }
         // Zero if it hasn't reached this piece yet.
         let now = parts.last!.leg(at: followed)
-        return (soon.index, now?.index == soon.index ? now!.passed : 0)
+        return (soon.index, now?.index == soon.index ? now!.passed : 0, playback.lead)
     }
 
     private func moveEnd(to point: Coordinate, tolerance: Double) -> Bool {
         let last = parts.count - 1
-        guard tolerance > 0, !parts[last].stops.contains(point), let (leg, passed) = followedLeg,
+        guard tolerance > 0, !parts[last].stops.contains(point), let (leg, passed, lead) = followedLeg,
             leg == parts[last].legs.count - 1,
-            let place = parts[last].legs[leg].whole.nearest(
-                to: point, after: Way.soon(after: passed, speed: parts[last].speed)),
+            let place = parts[last].legs[leg].whole.nearest(to: point, after: passed + lead),
             place.gap <= tolerance
         else { return false }
         moveEnd(to: place.distance)
@@ -249,6 +251,7 @@ final class RoutePlanner {
     func choose(_ travel: Travel) {
         parts[selectedIndex].travel = travel
         parts[selectedIndex].customSpeed = nil
+        parts[selectedIndex].join()
         save(travel.rawValue, "travel")
         save(nil, "customSpeed")
         findRoads()
@@ -258,7 +261,18 @@ final class RoutePlanner {
         get { selected.customSpeed }
         set {
             parts[selectedIndex].customSpeed = newValue
+            parts[selectedIndex].join()
             save(newValue, "customSpeed")
+        }
+    }
+
+    /// Replaces a speed that was typed.
+    var drivesAtLimit: Bool {
+        get { selected.drivesAtLimit }
+        set {
+            parts[selectedIndex].keepsLimits = newValue
+            save(newValue, "keepsLimits")
+            customSpeed = nil
         }
     }
 

@@ -4,7 +4,7 @@ public struct Playback: Equatable, Sendable {
     /// The part it is on.
     public private(set) var index = 0
     public private(set) var isFinished = false
-    /// The seconds until it goes on, at a red light or at the end of a part.
+    /// The seconds until it goes on after the end of a part.
     public private(set) var waiting = 0.0
     /// Whether it has reached the end of a part, where it waits as long as it was told to.
     public private(set) var isStaying = false
@@ -17,23 +17,26 @@ public struct Playback: Equatable, Sendable {
     private var pass = 1
     private var isGoingBack = false
     private var distance = 0.0
-    private var redLights: [RedLight] = []
-    private var dice: Dice
+    /// The speed of a car, which takes a while to change.
+    private var velocity = 0.0
 
     /// Returns nil for a trip without parts.
-    public init?(_ trip: Trip, seed: UInt64 = .random(in: 0 ... .max)) {
+    public init?(_ trip: Trip) {
         guard let first = trip.parts.first else { return nil }
         self.trip = trip
         line = first.route
-        dice = Dice(state: seed)
-        chooseLights()
     }
 
     public var part: Trip.Part { trip.parts[index] }
     public var hasNext: Bool { index + 1 < trip.parts.count }
     public var position: Route.Position { line.position(at: distance) }
     /// In meters per second, and zero while it waits.
-    public var speed: Double { waiting > 0 ? 0 : part.speed }
+    public var speed: Double { waiting > 0 || isFinished ? 0 : line.pace == nil ? part.speed : velocity }
+    /// The meters it needs to react to a change. A car has to brake.
+    public var lead: Double {
+        guard line.pace != nil else { return max(part.speed * 3, 3) }
+        return 10 + velocity * 2 + velocity * velocity / (2 * Pace.braking)
+    }
     /// The time round a loop, or the time to the end of any other route.
     public var round: Int { part.route.isLoop ? pass : (pass + 1) / 2 }
     /// Whether something was added after the end.
@@ -68,9 +71,8 @@ public struct Playback: Equatable, Sendable {
 
     /// Takes over a changed trip. What was followed already stays, so that nobody jumps.
     public mutating func update(_ new: Trip) {
-        if !new.stopsAtLights, !isStaying { waiting = 0 }
         guard let index = new.parts.firstIndex(where: { $0.id == part.id }) else {
-            (trip.stopsAtLights, trip.isGrowing) = (new.stopsAtLights, new.isGrowing)
+            trip.isGrowing = new.isGrowing
             return
         }
         let old = part.route
@@ -78,12 +80,11 @@ public struct Playback: Equatable, Sendable {
         trip = new
         self.index = index
         guard part.route != old else { return }
-        if let followed, part.route.begins(like: old, for: followed) {
-            // The lights ahead stay as they are.
-            let crossings = part.route.crossings
-            let kept = redLights.filter { crossings.contains($0.distance) }
-            let added = RedLight.some(of: crossings.filter { !old.crossings.contains($0) }, using: &dice)
-            redLights = (kept + added).sorted { $0.distance < $1.distance }
+        let same = isGoingBack ? part.wayBack : part.route
+        if same.points == line.points, same.loopStart == line.loopStart {
+            // Only the speeds are different.
+            line = same
+        } else if let followed, part.route.begins(like: old, for: followed) {
             line = part.route
             // The end is somewhere else now.
             if followed < line.length { isStaying = false }
@@ -131,19 +132,20 @@ public struct Playback: Equatable, Sendable {
                 seconds -= pause
                 continue
             }
-            let light = trip.stopsAtLights ? redLights.first { $0.distance > distance } : nil
-            let target = light?.distance ?? line.length
-            let time = (target - distance) / part.speed
-            guard time <= seconds else {
-                distance += part.speed * seconds
-                return
+            if let pace = line.pace {
+                guard drive(pace, for: &seconds) else { return }
+            } else {
+                let time = (line.length - distance) / part.speed
+                guard time <= seconds else {
+                    distance += part.speed * seconds
+                    return
+                }
+                seconds -= time
             }
-            seconds -= time
-            distance = target
-            if let light {
-                waiting = light.seconds
-            } else if trip.isGrowing, !hasNext {
+            distance = line.length
+            if trip.isGrowing, !hasNext {
                 // Waits here for what is being searched.
+                velocity = 0
                 return
             } else {
                 endPass()
@@ -151,20 +153,62 @@ public struct Playback: Equatable, Sendable {
         }
     }
 
+    /// Moves like a car. Returns whether it reached the end before the time was over.
+    private mutating func drive(_ pace: Pace, for seconds: inout Double) -> Bool {
+        let end = endSpeed
+        while seconds > 0 {
+            let time = min(seconds, 0.1)
+            let left = line.length - distance
+            velocity = min(
+                velocity + Pace.acceleration * time, pace.speed(at: distance),
+                (end * end + 2 * Pace.braking * left).squareRoot())
+            // Never so slow that it doesn't arrive.
+            let way = max(velocity, 0.5) * time
+            if way >= left - 0.05 {
+                seconds -= time * min(max(left / way, 0), 1)
+                return true
+            }
+            distance += way
+            seconds -= time
+        }
+        return false
+    }
+
+    /// How fast a car can be at the end of the line.
+    private var endSpeed: Double {
+        if trip.isGrowing, !hasNext { return 0 }
+        // Faster than any limit, so that it doesn't brake.
+        let free = 100.0
+        guard isPassLast else { return part.route.isLoop ? free : 0 }
+        guard hasNext, part.stay == 0 else { return 0 }
+        // Round the corner into the next part.
+        let turn = position.course.turn(to: trip.parts[index + 1].route.position(at: 0).course)
+        return turn > 20 ? Pace.speed(turning: turn, within: 15) : free
+    }
+
+    /// Whether this part is over after this pass. The next part begins at the end of this
+    /// one, not at its start.
+    private var isPassLast: Bool {
+        (movesOn || part.passes.map { pass >= $0 } ?? false) && !(isGoingBack && hasNext)
+    }
+
     private mutating func endPass() {
-        let isDone = movesOn || part.passes.map { pass >= $0 } ?? false
-        // The next part begins at the end of this one, not at its start.
-        if !isDone || (isGoingBack && hasNext) {
+        if !isPassLast {
             pass += 1
-            if !part.route.isLoop { isGoingBack.toggle() }
+            if !part.route.isLoop {
+                isGoingBack.toggle()
+                velocity = 0
+            }
             startPass()
         } else if !isStaying, part.stay > 0 {
             isStaying = true
+            velocity = 0
             waiting = part.stay
         } else if hasNext {
             enter(index + 1)
         } else {
             isFinished = true
+            velocity = 0
         }
     }
 
@@ -181,10 +225,5 @@ public struct Playback: Equatable, Sendable {
         line = isGoingBack ? part.wayBack : part.route
         // The way to a loop is only taken once.
         distance = pass > 1 ? part.route.loopStart ?? 0 : 0
-        chooseLights()
-    }
-
-    private mutating func chooseLights() {
-        redLights = RedLight.some(of: line.crossings, using: &dice)
     }
 }

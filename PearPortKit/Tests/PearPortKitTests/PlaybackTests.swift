@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import PearPortKit
@@ -358,7 +359,7 @@ struct TripTests {
             Trip.Part(route: Route([point(east: 100), point(east: 200)])!, speed: 10),
         ]
         #expect(abs(Trip(parts: parts).extent!.seconds - 620) < 0.01)
-        var playback = Playback(Trip(parts: parts, stopsAtLights: false))!
+        var playback = Playback(Trip(parts: parts))!
         #expect(abs(playback.remaining!.seconds - 620) < 0.01 && !playback.canMoveOn)
         playback.advance(by: 70)
         #expect(playback.isStaying && abs(playback.waiting - 540) < 0.01 && playback.speed == 0)
@@ -417,78 +418,22 @@ struct TripTests {
     }
 }
 
-struct RedLightTests {
-    /// 2 kilometers with a turn every 200 meters.
-    private let street = Route((0...10).map { point(east: Double($0) * 200) }, junctions: Array(1...9))!
-
-    @Test func findsCrossings() {
-        #expect(street.crossings.count == 9)
-        #expect(street.reversed.crossings.count == 9)
-        // Not close to an end or to each other.
-        let short = Route([0, 10, 100, 150, 190, 200].map { point(east: $0) }, junctions: [1, 2, 3, 4])!
-        #expect(short.crossings.count == 1 && abs(short.crossings[0] - 100) < 0.01)
-        // On the way to a roundabout, but not in it.
-        let roundabout = Route([
-            point(east: 0), point(east: 200), point(east: 400), point(east: 450), point(east: 450, north: 50),
-        ], loop: 2, junctions: [1, 3, 4])!
-        #expect(roundabout.crossings.count == 1)
-    }
-
-    @Test func waitsAtSomeOfThem() {
-        var stops = 0
-        for seed in 0..<200 {
-            let trip = Trip(parts: [.init(route: street, speed: 10)], stopsAtLights: true)
-            var playback = Playback(trip, seed: UInt64(seed))!
-            var seconds = 0.0
-            var wasWaiting = false
-            while !playback.isFinished {
-                playback.advance(by: 0.5)
-                seconds += 0.5
-                if playback.waiting > 0, !wasWaiting {
-                    stops += 1
-                    #expect(playback.speed == 0 && playback.waiting <= 40)
-                    #expect(street.crossings.contains { abs($0 - east(playback)) < 0.01 })
-                }
-                wasWaiting = playback.waiting > 0
-            }
-            #expect(seconds >= 200 && seconds <= 200 + 9 * 40 + 1)
-        }
-        // About 40 percent of 1800.
-        #expect((600...840).contains(stops))
-        #expect(abs(Trip(parts: [.init(route: street, speed: 10)], stopsAtLights: true).extent!.seconds - 281) < 0.1)
-    }
-
-    @Test func canBeSwitchedOnTheWay() {
-        var playback = Playback(Trip(parts: [.init(route: street, speed: 10)], stopsAtLights: true), seed: 1)!
-        while playback.waiting == 0 { playback.advance(by: 0.5) }
-        let place = east(playback)
-        playback.change { $0.stopsAtLights = false }
-        #expect(playback.waiting == 0)
-        playback.advance(by: 1)
-        #expect(abs(east(playback) - place - 10) < 0.01)
-        // The lights that were passed don't count any more.
-        playback.change { $0.stopsAtLights = true }
-        playback.advance(by: 0.1)
-        #expect(east(playback) > place + 10)
-    }
-}
-
 struct WayTests {
     /// 1 kilometer east with turns after 300 and 900 meters.
     private let way = Way(
-        path: [0, 100, 300, 900, 1000].map { point(east: $0) }, turns: [2, 3], lights: [3])
+        path: [0, 100, 300, 900, 1000].map { point(east: $0) }, turns: [2, 3])
 
     @Test func turnsAtTheNextTurn() {
-        #expect(abs(way.turningPlace(after: 50, speed: 14, keepsForward: true)! - 300) < 0.01)
+        #expect(abs(way.turningPlace(after: 50, lead: 42, keepsForward: true)! - 300) < 0.01)
         // Too close to brake for the first one, and the second is far.
-        #expect(abs(way.turningPlace(after: 290, speed: 14, keepsForward: true)! - 440) < 0.01)
-        #expect(abs(way.turningPlace(after: 500, speed: 14, keepsForward: true)! - 900) < 0.01)
-        #expect(way.turningPlace(after: 890, speed: 14, keepsForward: true) == nil)
+        #expect(abs(way.turningPlace(after: 290, lead: 42, keepsForward: true)! - 440) < 0.01)
+        #expect(abs(way.turningPlace(after: 500, lead: 42, keepsForward: true)! - 900) < 0.01)
+        #expect(way.turningPlace(after: 890, lead: 42, keepsForward: true) == nil)
     }
 
     @Test func turnsAnywhereOnFoot() {
-        #expect(abs(way.turningPlace(after: 50, speed: 2, keepsForward: false)! - 56) < 0.01)
-        #expect(way.turningPlace(after: 999, speed: 2, keepsForward: false) == nil)
+        #expect(abs(way.turningPlace(after: 50, lead: 6, keepsForward: false)! - 56) < 0.01)
+        #expect(way.turningPlace(after: 999, lead: 6, keepsForward: false) == nil)
     }
 
     @Test func splitsAnywhere() {
@@ -497,7 +442,6 @@ struct WayTests {
             #expect(abs(before.length - distance) < 0.01 && abs(after.length - 1000 + distance) < 0.01)
             #expect(before.path.last == after.path.first)
             #expect(before.turns.count + after.turns.count == 2)
-            #expect((before + after).lights.count == 1)
             for turn in after.turns { #expect(way.path.contains(after.path[turn])) }
             // Nobody who hasn't reached this place notices.
             #expect(distance < 1 || Route(along: [before])!.begins(like: Route(along: [way])!, for: distance - 1))
@@ -525,10 +469,165 @@ struct WayTests {
     }
 
     @Test func joinsAndReverses() {
-        #expect(way.reversed.turns == [1, 2] && way.reversed.lights == [1])
+        #expect(way.reversed.turns == [1, 2])
         #expect(way.reversed.reversed == way)
-        let up = Way(path: [point(east: 1000), point(east: 1000, north: 500), point(east: 1000, north: 900)], lights: [1])
+        let up = Way(path: [point(east: 1000), point(east: 1000, north: 500), point(east: 1000, north: 900)])
         let route = Route(along: [way, up], loop: (way: 1, point: 0))!
-        #expect(abs(route.loopStart! - 1000) < 0.01 && route.crossings.count == 2)
+        #expect(abs(route.loopStart! - 1000) < 0.01 && route.isLoop)
+    }
+}
+
+struct PaceTests {
+    private func drive(_ ways: [Way], loop: (way: Int, point: Int)? = nil) -> Route {
+        Route(along: ways, loop: loop, keepsLimits: true)!
+    }
+
+    /// Drives to the end and notes the distance, speed and time of every tenth of a second.
+    private func record(_ playback: inout Playback, seconds: Double) -> [(position: Coordinate, speed: Double)] {
+        var record: [(position: Coordinate, speed: Double)] = []
+        for _ in 0..<Int(seconds * 10) where !playback.isFinished {
+            playback.advance(by: 0.1)
+            record.append((playback.position.coordinate, playback.speed * 3.6))
+        }
+        return record
+    }
+
+    /// 400 meters east, then north.
+    private var corner: Route {
+        drive([Way(path: [point(east: 0), point(east: 400), point(east: 400, north: 400)])])
+    }
+
+    @Test func slowsDownForACorner() {
+        var playback = Playback(Trip(parts: [.init(route: corner, speed: 1)]))!
+        let record = record(&playback, seconds: 200)
+        #expect(playback.isFinished && playback.position.coordinate == corner.points.last)
+        // At the corner about 20 km/h, and 50 km/h well before and after it.
+        let turning = record.filter { $0.position.distance(to: point(east: 400)) < 7 }.map(\.speed)
+        #expect(turning.min()! > 15 && turning.max()! < 25)
+        for place in [point(east: 250), point(east: 400, north: 200)] {
+            #expect(record.filter { $0.position.distance(to: place) < 20 }.allSatisfy { $0.speed > 45 })
+        }
+        #expect(record.map(\.speed).max()! < 50.01)
+        #expect(record[0].speed < 1 && record.dropLast().last!.speed < 5)
+        // Nobody is thrown out of the seat, and nothing jumps.
+        for (a, b) in zip(record, record.dropFirst().dropLast()) {
+            #expect(b.speed - a.speed < 0.7 && a.speed - b.speed < 1.2)
+            #expect(a.position.distance(to: b.position) < 1.5)
+        }
+    }
+
+    @Test func circlesARoundabout() {
+        // A radius of 15 meters, with a point every 20 degrees.
+        let circle = stride(from: 0.0, through: 360, by: 20).map { degrees -> Coordinate in
+            let angle = degrees * .pi / 180
+            return point(east: 200 + 15 - 15 * cos(angle), north: 15 * sin(angle))
+        }
+        let route = drive([Way(path: [point(east: 0), point(east: 200)]), Way(path: circle)], loop: (way: 1, point: 0))
+        #expect(route.isLoop && abs(route.loopStart! - 200) < 0.1)
+        var playback = Playback(Trip(parts: [.init(route: route, speed: 1, rounds: 5)]))!
+        while playback.round < 2 { playback.advance(by: 0.1) }
+        var speeds: [Double] = []
+        while playback.round < 5 {
+            playback.advance(by: 0.1)
+            speeds.append(playback.speed * 3.6)
+        }
+        #expect(speeds.min()! > 17 && speeds.max()! < 30, "\(speeds.min()!) \(speeds.max()!)")
+    }
+
+    @Test func keepsToTheLimits() {
+        // 1 kilometer at 50, 4 at 120, and 1 at 30.
+        let way = Way(
+            path: [0, 1000, 5000, 6000].map { point(east: $0) },
+            limits: [Limit(point: 0, speed: 50 / 3.6), Limit(point: 1, speed: 120 / 3.6), Limit(point: 2, speed: 30 / 3.6)])
+        for (way, isReversed) in [(way, false), (way.reversed, true)] {
+            var playback = Playback(Trip(parts: [.init(route: drive([way]), speed: 1)]))!
+            let expected = playback.remaining!.seconds
+            let record = record(&playback, seconds: 1000)
+            for (position, speed) in record {
+                let east = position.longitude * degree
+                let limit = east < 995 ? 50.0 : east < 5000 ? 120 : 30
+                #expect(isReversed || speed < limit + 3)
+            }
+            #expect(record.map(\.speed).max()! > 119)
+            #expect(abs(Double(record.count) / 10 - expected) < 25, "\(record.count) \(expected)")
+        }
+    }
+
+    @Test func keepsLimitsWhenDivided() {
+        let way = Way(
+            path: [0, 100, 200, 300].map { point(east: $0) },
+            limits: [Limit(point: 0, speed: 10), Limit(point: 1, speed: 20), Limit(point: 2, speed: 30)])
+        #expect(way.reversed.limits.map(\.speed) == [30, 20, 10] && way.reversed.limits.map(\.point) == [0, 1, 2])
+        #expect(way.reversed.reversed == way)
+        let (before, after) = way.split(at: 150)
+        #expect(before.limits.map(\.speed) == [10, 20] && after.limits.map(\.speed) == [20, 30])
+        #expect((before + after).limits.map(\.point) == [0, 1, 3, 4])
+        #expect(Way(path: way.path).limits == [Limit(point: 0, speed: Limit.usual)])
+    }
+
+    @Test func brakesForAStay() {
+        let trip = Trip(parts: [
+            .init(route: corner, speed: 1, stay: 30),
+            .init(route: drive([Way(path: [point(east: 400, north: 400), point(east: 400, north: 900)])]), speed: 1),
+        ])
+        var playback = Playback(trip)!
+        var last = 0.0
+        while !playback.isStaying {
+            last = playback.speed
+            playback.advance(by: 0.1)
+        }
+        #expect(last < 1.5 && playback.speed == 0 && playback.index == 0)
+        playback.advance(by: 30.5)
+        #expect(playback.index == 1 && playback.speed > 0 && playback.speed < 1.5)
+    }
+
+    @Test func switchesOnTheWay() {
+        // In the second round of a loop, whose line has to stay.
+        let path = Way(path: square.points)
+        var part = Trip.Part(route: Route(along: [path])!, speed: 10, rounds: nil)
+        var playback = Playback(Trip(parts: [part]))!
+        playback.advance(by: 45)
+        let place = playback.position
+        part.route = drive([path])
+        playback.update(Trip(parts: [part]))
+        #expect(playback.position == place && playback.followed == nil)
+        playback.advance(by: 0.5)
+        #expect(playback.speed > 0 && playback.speed < 1.5)
+        part.route = Route(along: [path])!
+        playback.update(Trip(parts: [part]))
+        #expect(playback.speed == 10)
+    }
+
+    @Test func passesFromPartToPart() {
+        // Straight on at 50, and then round a corner.
+        let first = Trip.Part(route: drive([Way(path: [point(east: 0), point(east: 300)])]), speed: 1)
+        for (next, range) in [(point(east: 600), 45.0...51), (point(east: 300, north: 300), 14.0...26)] {
+            let second = Trip.Part(route: drive([Way(path: [point(east: 300), next])]), speed: 1)
+            var playback = Playback(Trip(parts: [first, second]))!
+            while playback.index == 0 { playback.advance(by: 0.1) }
+            #expect(range.contains(playback.speed * 3.6), "\(playback.speed * 3.6)")
+        }
+    }
+
+    @Test func leavesRoomToBrake() {
+        var playback = Playback(Trip(parts: [.init(route: corner, speed: 1)]))!
+        #expect(playback.lead == 10)
+        playback.advance(by: 15)
+        #expect(playback.lead > 70 && playback.lead < 100)
+    }
+
+    @Test func estimatesLimits() {
+        func estimate(_ stretches: [Double], _ seconds: Double, _ hasHighways: Bool = false) -> [Double] {
+            Limit.estimates(for: stretches, seconds: seconds, hasHighways: hasHighways).map { ($0 * 3.6).rounded() }
+        }
+        // Through a town, and from one town to another on a highway.
+        #expect(estimate([300, 800, 250, 1000], 230).allSatisfy { (30...60).contains($0) })
+        let long = estimate([500, 1200, 40_000, 800, 300], 1500, true)
+        #expect((100...130).contains(long[2]) && long[0] < 70 && long[4] < 60, "\(long)")
+        // A traffic jam or a wrong time doesn't lead to something absurd.
+        for seconds in [0.0, 1, 100_000] {
+            #expect(estimate([300, 40_000], seconds, true).allSatisfy { (30...130).contains($0) })
+        }
+        #expect(estimate([], 0).isEmpty)
     }
 }

@@ -53,6 +53,8 @@ struct RoutePart: Identifiable, Equatable {
     var travel: Travel
     /// In kilometers per hour. Replaces the usual speed for the way of travelling.
     var customSpeed: Double?
+    /// Whether a car keeps to the speed limits, and slows down in curves.
+    var keepsLimits: Bool
     var followsRoads: Bool
     /// Nil goes on without end.
     var rounds: Int? = 1
@@ -76,6 +78,7 @@ struct RoutePart: Identifiable, Equatable {
     var isClosed: Bool {
         loopLeg != nil || legs.last.map { stops.dropLast().contains($0.end) } ?? false
     }
+    var drivesAtLimit: Bool { travel == .drive && customSpeed == nil && keepsLimits }
     /// In meters per second.
     var speed: Double { (customSpeed ?? travel.kilometersPerHour) / 3.6 }
     var roads: [MKDirectionsTransportType] { followsRoads ? travel.roads : [] }
@@ -86,7 +89,7 @@ struct RoutePart: Identifiable, Equatable {
         route.map { Trip.Part(id: id, route: $0, wayBack: wayBack, speed: speed, rounds: rounds, stay: stay) }
     }
 
-    /// Makes one line out of the pieces, after any change to them.
+    /// Makes one line out of the pieces, after any change to them or to the speed limits.
     mutating func join() {
         let ready = legs.prefix { !$0.isSearching }
         var loop: (way: Int, point: Int)?
@@ -109,8 +112,8 @@ struct RoutePart: Identifiable, Equatable {
             ways.append(Way(path: [end]))
             waysBack.insert(Way(path: [end]), at: 0)
         }
-        route = Route(along: ways, loop: loop)
-        wayBack = Route(along: waysBack)
+        route = Route(along: ways, loop: loop, keepsLimits: drivesAtLimit)
+        wayBack = Route(along: waysBack, keepsLimits: drivesAtLimit)
         loopLeg = route?.isLoop == true ? legLoop ?? 0 : nil
     }
 

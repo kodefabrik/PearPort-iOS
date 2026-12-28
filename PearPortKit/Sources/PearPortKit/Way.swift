@@ -3,16 +3,16 @@ public struct Way: Equatable, Sendable {
     public let path: [Coordinate]
     /// The points on the line where someone turns into another street.
     public let turns: [Int]
-    /// The turns that can have a traffic light.
-    public let lights: [Int]
+    /// The speed limits. The first one begins at the start.
+    public let limits: [Limit]
     /// How far each point is from the start, in meters.
     private let distances: [Double]
 
     /// The path needs at least one point.
-    public init(path: [Coordinate], turns: [Int] = [], lights: [Int] = []) {
+    public init(path: [Coordinate], turns: [Int] = [], limits: [Limit] = []) {
         self.path = path
+        self.limits = limits.first?.point == 0 ? limits : [Limit(point: 0, speed: Limit.usual)] + limits
         self.turns = turns
-        self.lights = lights
         distances = zip(path, path.dropFirst()).reduce(into: [0.0]) { distances, side in
             distances.append(distances.last! + side.0.distance(to: side.1))
         }
@@ -20,29 +20,41 @@ public struct Way: Equatable, Sendable {
 
     public var length: Double { distances.last! }
 
+    /// The meters from each of these points to the next one, and to the end.
+    public func lengths(from points: [Int]) -> [Double] {
+        zip(points, points.dropFirst() + [path.count - 1]).map { distances[$1] - distances[$0] }
+    }
+
     /// The same line in the other direction.
     public var reversed: Way {
         let last = path.count - 1
         return Way(
             path: path.reversed(), turns: turns.reversed().map { last - $0 },
-            lights: lights.reversed().map { last - $0 })
+            limits: zip(limits, limits.dropFirst().map(\.point) + [last]).reversed().map { limit, end in
+                Limit(point: last - end, speed: limit.speed)
+            })
     }
 
     public static func + (a: Way, b: Way) -> Way {
         Way(
             path: a.path + b.path, turns: a.turns + b.turns.map { $0 + a.path.count },
-            lights: a.lights + b.lights.map { $0 + a.path.count })
+            limits: a.limits + b.limits.map { Limit(point: $0.point + a.path.count, speed: $0.speed) })
     }
 
     /// Divides the line at some meters from the start.
     public func split(at distance: Double) -> (before: Way, after: Way) {
         let next = distances.firstIndex { $0 >= distance } ?? path.count - 1
         let point = point(at: distance)
+        let current = limits.last { $0.point < next } ?? limits[0]
         return (
-            Way(path: path[..<next] + [point], turns: turns.filter { $0 < next }, lights: lights.filter { $0 < next }),
+            Way(path: path[..<next] + [point], turns: turns.filter { $0 < next },
+                limits: limits.filter { $0.point < next || $0.point == 0 }),
             // The point itself comes first.
             Way(path: [point] + path[next...], turns: turns.filter { $0 >= next }.map { $0 - next + 1 },
-                lights: lights.filter { $0 >= next }.map { $0 - next + 1 }))
+                limits: [Limit(point: 0, speed: current.speed)]
+                    + limits.filter { $0.point >= next && $0.point > 0 }.map {
+                        Limit(point: $0.point - next + 1, speed: $0.speed)
+                    }))
     }
 
     private func point(at distance: Double) -> Coordinate {
@@ -54,19 +66,13 @@ public struct Way: Equatable, Sendable {
 
     // MARK: Changing the direction on the way
 
-    /// The first place that can still be chosen as the end by someone who is on the line.
-    /// Reacting to it takes a moment.
-    public static func soon(after distance: Double, speed: Double) -> Double {
-        distance + max(speed * 3, 3)
-    }
-
-    /// Where someone who is on the line can turn to go somewhere else. Returns nil if they
-    /// are almost at the end.
+    /// Where someone who is on the line can turn to go somewhere else. They need the `lead`
+    /// in meters to react. Returns nil if they are almost at the end.
     ///
     /// A car can't turn on the spot. It keeps going to the next turn, or some way along the
     /// street if that is far.
-    public func turningPlace(after distance: Double, speed: Double, keepsForward: Bool) -> Double? {
-        let soon = Self.soon(after: distance, speed: speed)
+    public func turningPlace(after distance: Double, lead: Double, keepsForward: Bool) -> Double? {
+        let soon = distance + lead
         let turn = turns.map { distances[$0] }.first { $0 >= soon }
         let place = if !keepsForward { soon }
             else if let turn, turn <= distance + 500 { turn }
@@ -107,18 +113,17 @@ public struct Way: Equatable, Sendable {
         // Over a few meters, because streets are drawn with small corners.
         let before = other.point(at: max(other.length - 25, 0)).course(to: other.path.last!)
         let after = path[0].course(to: point(at: min(25, length)))
-        let angle = abs(before - after)
-        return min(angle, 360 - angle) > 135
+        return before.turn(to: after) > 135
     }
 }
 
 extension Route {
     /// Joins several ways. The end is connected to the point `loop` of the way with that
     /// index, if there is one.
-    public init?(along ways: [Way], loop: (way: Int, point: Int)? = nil) {
+    public init?(along ways: [Way], loop: (way: Int, point: Int)? = nil, keepsLimits: Bool = false) {
         let all = ways.reduce(nil) { (sum: Way?, way) in sum.map { $0 + way } ?? way }
         guard let all else { return nil }
         let loopPoint = loop.map { loop in ways[..<loop.way].reduce(loop.point) { $0 + $1.path.count } }
-        self.init(all.path, loop: loopPoint, junctions: all.lights)
+        self.init(all.path, loop: loopPoint, limits: keepsLimits ? all.limits : nil)
     }
 }
