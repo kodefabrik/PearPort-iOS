@@ -7,7 +7,11 @@ struct PlaceCard: View {
     let place: Place
     let map: MapController
     let simulator: Simulator
+    /// Whether it is in front of a route, which can go on to this place.
+    let hasRoute: Bool
+    let teleport: () async -> Void
     let startRoute: () async -> Void
+    let addToRoute: () -> Void
 
     @State private var isLocating = false
 
@@ -51,22 +55,29 @@ struct PlaceCard: View {
 
     private var actions: some View {
         HStack(spacing: 8) {
+            if hasRoute {
+                ActionTile("Add to Route", systemImage: "plus") { addToRoute() }
+                    .disabled(simulator.activity != nil)
+            }
             if isSet {
                 ActionTile("Stop", systemImage: "stop.fill", color: .red) { await simulator.stop() }
             } else {
-                ActionTile("Teleport", systemImage: "location.fill", activity: simulator.activity) {
-                    await simulator.teleport(to: place)
+                // Ends the route, so it isn't the main button then.
+                ActionTile(
+                    "Teleport", systemImage: "location.fill", isMain: !hasRoute, activity: simulator.activity
+                ) { await teleport() }
+            }
+            if !hasRoute {
+                ActionTile(
+                    "Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill", isMain: false,
+                    activity: isLocating ? "Locating" : nil
+                ) {
+                    isLocating = true
+                    await startRoute()
+                    isLocating = false
                 }
+                .disabled(simulator.activity != nil)
             }
-            ActionTile(
-                "Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill", isMain: false,
-                activity: isLocating ? "Locating" : nil
-            ) {
-                isLocating = true
-                await startRoute()
-                isLocating = false
-            }
-            .disabled(simulator.activity != nil)
         }
     }
 
@@ -80,6 +91,8 @@ struct PlaceCard: View {
                 Hint("Keep PearPort open in the background. Swiping it away brings the real location back.",
                      systemImage: "rectangle.stack")
             }
+        } else if hasRoute {
+            Hint("Teleporting ends your route.", systemImage: "info.circle")
         } else if place.name == nil {
             Hint("To move the pin, hold it for a moment and drag it.", systemImage: "hand.draw")
         }

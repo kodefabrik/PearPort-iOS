@@ -4,6 +4,7 @@ import SwiftUI
 /// The map, with a sheet over it and buttons that follow the sheet.
 struct ContentView: View {
     @State private var map = MapController()
+    @State private var search = PlaceSearch()
     @State private var planner = RoutePlanner()
     @State private var position = SheetPosition()
     @State private var simulator: Simulator
@@ -20,22 +21,25 @@ struct ContentView: View {
             .ignoresSafeArea()
             .overlay {
                 FloatingControls(
-                    map: map, simulator: simulator, planner: planner, player: player, position: position)
+                    map: map, search: search, simulator: simulator, planner: planner, player: player,
+                    position: position)
             }
             .overlay(alignment: .topLeading) {
-                Wordmark()
+                Wordmark(style: map.style)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .padding(.leading, 22)
             }
             .sheet(isPresented: .constant(true)) {
                 PlaceSheet(
-                    map: map, simulator: simulator, planner: planner, player: player, position: position)
+                    map: map, search: search, simulator: simulator, planner: planner, player: player,
+                    position: position)
             }
             .onAppear(perform: connect)
             // The name can be found before or after the location is set.
             .onChange(of: map.selection) { simulator.update(map.selection) }
             .onChange(of: simulator.place) { simulator.update(map.selection) }
-            .modifier(RouteChanges(map: map, simulator: simulator, planner: planner, player: player))
+            .modifier(RouteChanges(
+                map: map, search: search, simulator: simulator, planner: planner, player: player))
             .sensoryFeedback(.impact, trigger: map.pinsDropped)
             .sensoryFeedback(trigger: simulator.place) { old, new in
                 guard let new else { return .impact(weight: .light) }
@@ -54,16 +58,21 @@ struct ContentView: View {
 /// Passes changes of the trip on to the map and to the player.
 private struct RouteChanges: ViewModifier {
     let map: MapController
+    let search: PlaceSearch
     let simulator: Simulator
     let planner: RoutePlanner
     let player: RoutePlayer
 
+    /// Whether a tap on the map adds a point. Not while something else is in front.
+    private var isDrawing: Bool {
+        planner.isOpen && (player.state != .playing || planner.isEditing)
+            && map.selection == nil && !search.isInFront
+    }
+
     func body(content: Content) -> some View {
         content
             .onChange(of: planner.isOpen) { map.hasRoute = planner.isOpen }
-            .onChange(of: planner.isOpen && (player.state != .playing || planner.isEditing)) { _, isDrawing in
-                map.isDrawing = isDrawing
-            }
+            .onChange(of: isDrawing) { map.isDrawing = isDrawing }
             .onChange(of: planner.drawing) { map.draw(planner.drawing) }
             .onChange(of: planner.trip) { player.update(planner.trip) }
             .onChange(of: player.part) { planner.follow(player.part) }

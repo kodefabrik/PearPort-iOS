@@ -3,20 +3,30 @@ import SwiftUI
 /// The pear and the name, where Apple Maps shows the weather. Without it, the two apps are
 /// hard to tell apart.
 struct Wordmark: View {
-    @ScaledMetric(relativeTo: .headline) private var height = 19.0
+    let style: MapController.Style
+
+    @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .headline) private var height = 26.0
+
+    /// Pictures from above are dark in light mode, too.
+    private var isOnDark: Bool { colorScheme == .dark || style != .standard }
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
             Pear()
                 .aspectRatio(Pear.size, contentMode: .fit)
                 .frame(height: height)
                 .accessibilityHidden(true)
             // The same font as on the desktop.
-            Text("PearPort").font(.headline)
+            Text("PearPort").font(.headline).padding(.top, 4)
         }
-        .padding(.horizontal, 10)
         .frame(minHeight: 32)
-        .glassEffect(.regular, in: .rect(cornerRadius: 12))
+        // The gray of the weather in Apple Maps. It gets lost on a light map.
+        .foregroundStyle(isOnDark ? Color(red: 0.82, green: 0.816, blue: 0.839) : Color(white: 0.39))
+        // Like the names on the map, which can be behind it.
+        .shadow(color: isOnDark ? .black.opacity(0.5) : .white, radius: 1.5)
+        .shadow(color: isOnDark ? .black.opacity(0.3) : .white.opacity(0.8), radius: 4)
+        .accessibilityElement(children: .combine)
         // The map can be moved from here, too.
         .allowsHitTesting(false)
     }

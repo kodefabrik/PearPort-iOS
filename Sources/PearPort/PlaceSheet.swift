@@ -6,12 +6,12 @@ import UniformTypeIdentifiers
 /// The sheet over the map: search, the place that is selected, or a route.
 struct PlaceSheet: View {
     let map: MapController
+    @Bindable var search: PlaceSearch
     let simulator: Simulator
     let planner: RoutePlanner
     let player: RoutePlayer
     let position: SheetPosition
 
-    @State private var search = PlaceSearch()
     @State private var height = Self.small
     @State private var isChoosingFile = false
     @FocusState private var isTyping: Bool
@@ -21,22 +21,34 @@ struct PlaceSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if planner.isOpen {
+            if let place = map.selection, !search.isInFront {
+                PlaceCard(
+                    place: place, map: map, simulator: simulator, hasRoute: planner.isOpen,
+                    teleport: { await teleport(to: place) }, startRoute: { await startRoute(to: place) },
+                    addToRoute: { addToRoute(place) }
+                )
+                .transition(.blurReplace)
+            } else if planner.isOpen, !search.isInFront {
                 RouteCard(planner: planner, player: player, simulator: simulator)
                     .transition(.blurReplace)
-            } else if let place = map.selection {
-                PlaceCard(place: place, map: map, simulator: simulator) { await startRoute(to: place) }
-                    .transition(.blurReplace)
             } else {
-                SearchField(text: $search.text, isTyping: $isTyping) { submit() }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 18)
+                HStack(spacing: 8) {
+                    SearchField(text: $search.text, isTyping: $isTyping) { submit() }
+                    if search.isInFront {
+                        Button { search.isInFront = false } label: { RoundIcon("xmark") }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Close Search")
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 18)
                 suggestions
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.smooth(duration: 0.25), value: map.selection == nil)
         .animation(.smooth(duration: 0.25), value: planner.isOpen)
+        .animation(.smooth(duration: 0.25), value: search.isInFront)
         .background {
             Color.clear
                 .ignoresSafeArea()
@@ -46,14 +58,26 @@ struct PlaceSheet: View {
         }
         .onChange(of: map.pinsDropped) {
             isTyping = false
+            search.isInFront = false
             height = Self.middle
+        }
+        .onChange(of: search.isInFront) { _, isInFront in
+            isTyping = false
+            guard isInFront else { return height = Self.middle }
+            height = .large
+            Task {
+                // The field has to be there before it can have the keyboard.
+                try? await Task.sleep(for: .milliseconds(100))
+                isTyping = search.isInFront
+            }
         }
         .onChange(of: map.selection == nil) { _, isGone in
             if isGone, !planner.isOpen { height = Self.small }
         }
         .onChange(of: planner.isOpen) { _, isOpen in
             isTyping = false
-            height = isOpen ? Self.middle : Self.small
+            search.isInFront = false
+            height = isOpen || map.selection != nil ? Self.middle : Self.small
         }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.geoJSON, .json], onCompletion: open)
         .onChange(of: isTyping) { _, isTyping in
@@ -72,7 +96,10 @@ struct PlaceSheet: View {
     }
 
     @ViewBuilder private var suggestions: some View {
-        if search.text.isEmpty {
+        if search.text.isEmpty, planner.isOpen {
+            Hint("Search a place to add it to the route, or to teleport there.", systemImage: "magnifyingglass")
+                .padding(20)
+        } else if search.text.isEmpty {
             start
         } else {
             List {
@@ -103,7 +130,10 @@ struct PlaceSheet: View {
                     StartRow(
                         title: "Draw a Route", detail: "Walk, ride or drive along streets",
                         systemImage: "arrow.triangle.turn.up.right.diamond.fill"
-                    ) { planner.open(from: simulator.knownLocation) }
+                    ) {
+                        map.deselect()
+                        planner.open(from: simulator.knownLocation)
+                    }
                     Divider().padding(.leading, 56)
                     StartRow(
                         title: "Open a Route File", detail: "GeoJSON, also from a computer",
@@ -118,6 +148,21 @@ struct PlaceSheet: View {
             .padding(.vertical, 20)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    /// Jumps there. A route ends, but only once that worked.
+    private func teleport(to place: Place) async {
+        player.pause()
+        guard await simulator.teleport(to: place), planner.isOpen else { return }
+        player.reset()
+        planner.close()
+    }
+
+    /// Goes on to this place after the last point, also on the way.
+    private func addToRoute(_ place: Place) {
+        planner.add(Coordinate(place.coordinate))
+        map.deselect()
+        map.fit(planner.stops)
     }
 
     /// Leads from where the iPhone is now to this place, or starts at it if it is there.
@@ -136,6 +181,7 @@ struct PlaceSheet: View {
     private func open(_ file: Result<URL, any Error>) {
         do {
             try planner.open(file.get())
+            map.deselect()
             map.fit(planner.drawing.lines.flatMap(\.path))
         } catch {
             simulator.problem = .init(

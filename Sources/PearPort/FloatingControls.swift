@@ -3,6 +3,7 @@ import SwiftUI
 /// Buttons on glass that sit on top of the sheet and move with it.
 struct FloatingControls: View {
     @Bindable var map: MapController
+    let search: PlaceSearch
     let simulator: Simulator
     let planner: RoutePlanner
     let player: RoutePlayer
@@ -16,9 +17,9 @@ struct FloatingControls: View {
             let limit = height * SheetPosition.middle
             let fade = min(max((covered - limit) / 60, 0), 1)
             // The open card of the same place or route has a Stop button of its own.
-            let isInCard = covered > limit * 0.7
-                && (planner.isOpen
-                    ? player.state != .idle : map.selection?.isSamePoint(as: simulator.place) == true)
+            let isInCard = covered > limit * 0.7 && !search.isInFront
+                && (map.selection.map { $0.isSamePoint(as: simulator.place) }
+                    ?? (planner.isOpen && player.state != .idle))
 
             GlassEffectContainer(spacing: 12) {
                 HStack(alignment: .bottom, spacing: 12) {
@@ -52,6 +53,10 @@ struct FloatingControls: View {
 
     private var mapButtons: some View {
         VStack(spacing: 0) {
+            if planner.isOpen || map.selection != nil, !search.isInFront {
+                Button { search.isInFront = true } label: { icon("magnifyingglass") }
+                    .accessibilityLabel("Search")
+            }
             if planner.isOpen {
                 if player.state == .playing {
                     Button { planner.isEditing.toggle() } label: {
@@ -96,6 +101,8 @@ struct FloatingControls: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
+        .animation(.smooth(duration: 0.25), value: planner.isOpen || map.selection != nil)
+        .animation(.smooth(duration: 0.25), value: search.isInFront)
         .animation(.smooth(duration: 0.25), value: planner.canUndo)
         .animation(.smooth(duration: 0.25), value: planner.isEditing)
         .animation(.smooth(duration: 0.25), value: player.state)

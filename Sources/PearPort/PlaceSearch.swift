@@ -22,6 +22,11 @@ final class PlaceSearch: NSObject {
     /// The place, if the text is a pair of coordinates.
     private(set) var coordinates: Place?
 
+    /// Whether it is in front of the card of a place or a route, which stays the way it is.
+    var isInFront = false {
+        didSet { if !isInFront { text = "" } }
+    }
+
     @ObservationIgnored private let completer = MKLocalSearchCompleter()
 
     override init() {
