@@ -103,7 +103,8 @@ final class RoutePlayer {
             do {
                 // Nothing to send while it waits, once it stands there.
                 if next.position != sent || next.speed > 0 {
-                    guard try await simulator.step(to: next.position, speed: next.speed) else {
+                    guard try await simulator.step(
+                        to: next.position.coordinate, course: next.heading, speed: next.speed) else {
                         if self.run == run { reset() }
                         return
                     }

@@ -33,6 +33,14 @@ public struct Playback: Equatable, Sendable {
     public var part: Trip.Part { trip.parts[index] }
     public var hasNext: Bool { index + 1 < trip.parts.count }
     public var position: Route.Position { line.position(at: distance) }
+    /// The direction to where it is a second later. Maps go on in it until they hear about
+    /// the next step. Along the line, they would leave a roundabout at every step.
+    public var heading: Double {
+        var later = self
+        later.advance(by: 1)
+        let (here, there) = (position, later.position.coordinate)
+        return here.coordinate.distance(to: there) > 0.5 ? here.coordinate.course(to: there) : here.course
+    }
     /// In meters per second, and zero while it waits.
     public var speed: Double {
         if waiting > 0 || isFinished { return 0 }

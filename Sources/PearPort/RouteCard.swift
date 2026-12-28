@@ -27,7 +27,7 @@ struct RouteCard: View {
                 VStack(alignment: .leading, spacing: 14) {
                     actions
                     if let prompt {
-                        Hint(prompt, systemImage: "hand.tap.fill").foregroundStyle(.tint)
+                        Hint(prompt, systemImage: "hand.tap.fill", isPrompt: true)
                     }
                 }
                 parts

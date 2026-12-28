@@ -84,9 +84,11 @@ struct ActionTile: View {
         Button {
             Task { await action() }
         } label: {
+            // Tinted text on tinted glass looks as if the button was switched off.
             TileLabel(
                 title: activity ?? title, systemImage: activity == nil ? systemImage : nil,
                 spinner: isMain ? .white : color)
+                .foregroundStyle(isMain ? Color.white : .primary)
         }
         .buttonBorderShape(.roundedRectangle(radius: 16))
         .tint(color)
@@ -123,16 +125,19 @@ struct TileLabel: View {
 struct Hint: View {
     let text: String
     let systemImage: String
+    /// Says what to do next.
+    let isPrompt: Bool
 
-    init(_ text: String, systemImage: String) {
+    init(_ text: String, systemImage: String, isPrompt: Bool = false) {
         self.text = text
         self.systemImage = systemImage
+        self.isPrompt = isPrompt
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(isPrompt ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .frame(width: 22)
             // Stronger than secondary, which gets lost on glass over a colourful map.
             Text(text)

@@ -129,13 +129,13 @@ final class Simulator: NSObject {
 
     /// Takes one step on a route. The place stays the same, so that the screen has
     /// nothing to do for it. Returns false if no location is set any more.
-    func step(to position: Route.Position, speed: Double) async throws -> Bool {
+    func step(to position: Coordinate, course: Double, speed: Double) async throws -> Bool {
         guard place != nil, !isChanging else { return false }
         // With the direction and speed, other apps show the movement properly.
         let location = CLLocation(
-            coordinate: position.coordinate.onMap, altitude: 0,
+            coordinate: position.onMap, altitude: 0,
             horizontalAccuracy: 5, verticalAccuracy: -1,
-            course: position.course, speed: speed, timestamp: .now)
+            course: course, speed: speed, timestamp: .now)
         target = location
         lastStep = .now
         try await service.move(to: location)
@@ -172,6 +172,7 @@ final class Simulator: NSObject {
         // What was reported until now can still be about the simulated location.
         released = .now
         realLocation = nil
+        realNotes = 0
         Log.write("Stopped")
     }
 
@@ -241,14 +242,16 @@ final class Simulator: NSObject {
     }
 
     /// Shows in the log whether the real location slips through between two steps, and when.
-    /// The log doesn't say how far away that is.
+    /// The log doesn't say how far away that is. Also shows when iOS loses track of the steps.
     private func noteStray(_ report: CLLocation, from target: CLLocation) {
         let distance = report.distance(from: target)
-        guard hasArrived, !isLate(report), distance > 40 + max(target.speed, 0) * 5, strayNotes < 100
+        let isVague = report.horizontalAccuracy > 30
+        guard hasArrived, !isLate(report), isVague || distance > 25 + max(target.speed, 0) * 3, strayNotes < 100
         else { return }
         strayNotes += 1
         let isSimulated = report.sourceInformation?.isSimulatedBySoftware ?? false
-        Log.write("Stray report: \(isSimulated ? "simulated, \(Int(distance)) m away" : "real"), "
+        let details = "simulated, \(Int(distance)) m away, accuracy \(Int(report.horizontalAccuracy)) m"
+        Log.write("Stray report: \(isSimulated ? details : "real"), "
             + "\(timing(of: report)), \(Int(Date.now.timeIntervalSince(lastStep) * 1000)) ms after a step")
     }
 

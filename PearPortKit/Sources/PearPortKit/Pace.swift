@@ -6,6 +6,7 @@ struct Pace: Equatable, Sendable {
     static let braking = 2.2
     /// How hard someone is pushed to the side in a curve. This is still comfortable.
     private static let cornering = 3.0
+    private static let turningRound = 1.0
 
     private let spacing: Double
     /// The speed after every few meters.
@@ -35,6 +36,15 @@ struct Pace: Equatable, Sendable {
                 for index in min(first, nearest)...max(last, nearest) where speeds.indices.contains(index) {
                     speeds[index] = min(speeds[index], slow)
                 }
+            }
+        }
+
+        // Turning round on the spot takes a few seconds, at walking pace.
+        for (point, distance) in zip(route.points, route.distances).dropFirst() {
+            guard let turn = route.turn(at: point, distance, within: 5), turn > 150 else { continue }
+            let place = distance / spacing
+            for index in Int(place)...Int(place.rounded(.up)) where speeds.indices.contains(index) {
+                speeds[index] = min(speeds[index], Self.turningRound)
             }
         }
 

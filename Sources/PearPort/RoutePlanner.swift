@@ -224,18 +224,32 @@ final class RoutePlanner {
         if hasOrigin {
             parts[0].start = parts[0].legs.isEmpty ? nil : parts[0].legs.removeFirst().end
             hasOrigin = false
+            findNextWayAgain(after: -1)
         }
         if let origin {
             if let first = parts[0].start {
                 // Already there.
-                guard origin.distance(to: first) > 20 else { return join(0) }
+                guard origin.distance(to: first) > 20 else {
+                    join(0)
+                    return findRoads()
+                }
                 parts[0].legs.insert(.init(from: origin, to: first), at: 0)
+                findNextWayAgain(after: 0)
             }
             parts[0].start = origin
             hasOrigin = true
         }
         join(0)
         findRoads()
+    }
+
+    /// The way that comes next can depend on the direction from which someone arrives. A loop
+    /// stays, because they arrive from there only once.
+    private func findNextWayAgain(after leg: Int) {
+        guard parts[0].hasOneWayStreets, parts[0].legs.count > leg + 1, !parts[0].legs[leg + 1].isFixed,
+            !parts[0].isClosed
+        else { return }
+        parts[0].legs[leg + 1].reroute()
     }
 
     /// Joins the pieces of a part. The next part sets off exactly where this one ends.
@@ -475,16 +489,22 @@ final class RoutePlanner {
     }
 
     private func findRoad(for index: Int, of part: Int, _ search: UUID) {
-        let leg = parts[part].legs[index]
+        let (leg, roads) = (parts[part].legs[index], parts[part].roads)
         let hasOneWayStreets = parts[part].hasOneWayStreets
-        let keepsForward = hasOneWayStreets && isOnTheWay(index, of: part)
-        let roads = parts[part].roads
+        let isMoving = hasOneWayStreets && arrivesMoving(at: index, of: part)
+        let canMovePoint = canMovePoint(before: index, of: part)
         Task {
-            let way = if keepsForward, let before = await legBefore(search) {
-                await Directions.way(
-                    from: leg.start, to: leg.end, on: roads, after: before.way, ahead: before.ahead)
+            var way: Way?
+            if isMoving {
+                let found = await Directions.way(
+                    from: leg.start, to: leg.end, on: roads, canMoveStart: canMovePoint
+                ) { await legBefore(search) }
+                if let found, let before = found.before {
+                    return movePoint(before: search, before, found.way, on: roads)
+                }
+                way = found?.way
             } else {
-                await Directions.way(from: leg.start, to: leg.end, on: roads)
+                way = await Directions.way(from: leg.start, to: leg.end, on: roads)
             }
             update(search) {
                 $0.isSearching = false
@@ -495,11 +515,35 @@ final class RoutePlanner {
         }
     }
 
-    /// Whether the iPhone arrives at the start of a leg while it is moving.
-    private func isOnTheWay(_ index: Int, of part: Int) -> Bool {
-        if index > 0 { return part == current || parts[part].legs[index - 1].ahead != nil }
-        guard part > 0, !parts[part - 1].isClosed, !parts[part - 1].endsAtPoint else { return false }
-        return part == current + 1 || parts[part - 1].legs.last?.ahead != nil
+    /// Whether the start of a leg is only passed. After a stay, or on foot, anyone can turn
+    /// round there.
+    private func arrivesMoving(at index: Int, of part: Int) -> Bool {
+        index > 0 || part > 0 && parts[part - 1].hasOneWayStreets && !parts[part - 1].endsAtPoint
+    }
+
+    /// Whether the point before a leg can move a bit. Where a loop begins, `smooth` does that.
+    private func canMovePoint(before leg: Int, of part: Int) -> Bool {
+        guard part > current, leg > 0 else { return false }
+        let (before, start) = (parts[part].legs[leg - 1], parts[part].legs[leg].start)
+        return !before.isFixed && before.ahead == nil && parts[part].stops.count { $0 == start } == 1
+    }
+
+    /// A tap is rarely exactly on the road. The way goes past such a point, and doesn't
+    /// drive out to it.
+    private func movePoint(before search: UUID, _ before: Way, _ after: Way, on roads: [MKDirectionsTransportType]) {
+        guard let part = parts.firstIndex(where: { $0.legs.contains { $0.search == search } }),
+            let leg = parts[part].legs.firstIndex(where: { $0.search == search })
+        else { return }
+        guard canMovePoint(before: leg, of: part) else {
+            // It was reached, or closes a loop by now.
+            parts[part].legs[leg].reroute()
+            return findRoads()
+        }
+        parts[part].movePoint(before: leg, to: after.path[0], before, after)
+        update(search) { $0.isSearching = false }
+        for leg in parts[part].legs[(leg - 1)...leg] {
+            if let search = leg.search { findWayBack(for: leg, on: roads, search) }
+        }
     }
 
     /// The leg before the one with this search, as soon as its own road is found.
@@ -515,7 +559,8 @@ final class RoutePlanner {
     private func findWayBack(for leg: RoutePart.Leg, on roads: [MKDirectionsTransportType], _ search: UUID) {
         Task {
             let wayBack = await Directions.way(from: leg.end, to: leg.start, on: roads)
-            update(search) { $0.wayBack = wayBack }
+            // Its points can have moved in the meantime.
+            update(search) { if $0.start == leg.start, $0.end == leg.end { $0.wayBack = wayBack } }
         }
     }
 

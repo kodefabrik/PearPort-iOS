@@ -222,6 +222,14 @@ extension RoutePart {
         start = point
     }
 
+    /// Moves the point before a leg to where the road passes it.
+    mutating func movePoint(before leg: Int, to place: Coordinate, _ before: Way, _ after: Way) {
+        legs[leg - 1].destination = place
+        legs[leg - 1].replace(with: before)
+        legs[leg].start = place
+        legs[leg].replace(with: after)
+    }
+
     /// Returns the ways of a loop if they weren't smoothed yet.
     mutating func beginSmoothing() -> (first: Int, ways: [Way], searches: [UUID?])? {
         guard followsRoads, !isSearching, let loopLeg, legs.count - loopLeg > 1,

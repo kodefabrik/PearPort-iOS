@@ -598,6 +598,49 @@ struct PaceTests {
         #expect(speeds.min()! > 17 && speeds.max()! < 30, "\(speeds.min()!) \(speeds.max()!)")
     }
 
+    @Test func turnsRoundAtWalkingPace() {
+        let there = Way(path: [point(east: 0), point(east: 203)])
+        let back = Way(path: [point(east: 203), point(east: 0)])
+        let trip = Trip(parts: [Trip.Part(route: Route(along: [there, back], keepsLimits: true)!, speed: 14)])
+        var playback = Playback(trip)!
+        var (steps, slow, last) = (0, 0, 0.0)
+        while !playback.isFinished, steps < 200 {
+            playback.advance(by: 1)
+            steps += 1
+            if abs(east(playback) - 203) < 5 {
+                slow += 1
+                #expect(playback.speed < 5.5)
+            }
+            if last > 0, playback.heading.turn(to: last) > 150 { #expect(playback.speed < 3) }
+            last = playback.heading
+        }
+        // It takes a few seconds, but not half a minute.
+        #expect(playback.isFinished && (5...14).contains(slow))
+    }
+
+    @Test func headsForTheNextStep() {
+        let circle = (0...36).map { step in
+            let angle = Double(step) * 10 * .pi / 180
+            return point(east: 9 * cos(angle), north: 9 * sin(angle))
+        }
+        var playback = Playback(Trip(parts: [Trip.Part(route: Route(circle, loop: 0)!, speed: 5, rounds: nil)]))!
+        for _ in 0..<60 {
+            playback.advance(by: 1)
+            let (here, heading) = (playback.position, playback.heading)
+            func gap(_ course: Double) -> Double {
+                let there = here.coordinate.moved(by: 5, toward: course)
+                return abs(there.distance(to: point(east: 0)) - 9)
+            }
+            // What a map assumes until the next step stays on the road.
+            #expect(gap(heading) < 0.35)
+            #expect(gap(here.course) > 0.7)
+        }
+        // Someone who stands still keeps looking ahead.
+        var end = Playback(Trip(parts: [Trip.Part(route: line, speed: 5)]))!
+        end.advance(by: 60)
+        #expect(end.isFinished && abs(end.heading - 90) < 0.001)
+    }
+
     @Test func keepsToTheLimits() {
         // 1 kilometer at 50, 4 at 120, and 1 at 30.
         let way = Way(

@@ -21,8 +21,7 @@ enum Directions {
             request.destination = MKMapItem(location: end.location, address: nil)
             request.transportType = kind
             request.requestsAlternateRoutes = all
-            let routes = (try? await MKDirections(request: request).calculate().routes) ?? []
-            let ways = routes.filter { $0.polyline.pointCount > 1 }.map { Way($0).starting(near: start) }
+            let ways = await routes(for: request).filter { $0.polyline.pointCount > 1 }.map { Way($0).starting(near: start) }
             if let way = ways.first {
                 let limits = way.limits.map { "\(Int(($0.speed * 3.6).rounded()))" }.joined(separator: " ")
                 Log.write("Way found: \(ways.count) to choose, \(way.turns.count) turns, limits \(limits)")
@@ -32,17 +31,48 @@ enum Directions {
         return []
     }
 
-    /// The same for someone who is moving and can't turn on the spot. Apple doesn't know
+    /// Apple only answers about 50 questions in a minute, and then wants a break.
+    private static func routes(for request: MKDirections.Request) async -> [MKRoute] {
+        for pause in [2, 5, 10, 20, 30] {
+            do {
+                return try await MKDirections(request: request).calculate().routes
+            } catch let error as MKError where error.code == .loadingThrottled {
+                Log.write("Apple Maps wants a break")
+                try? await Task.sleep(for: .seconds(pause))
+            } catch {
+                return []
+            }
+        }
+        return []
+    }
+
+    /// The same for someone who arrives there and can't turn on the spot. Apple doesn't know
     /// which way they are going, so its best way can begin by turning round. Then they go on
     /// ahead to a place from where there is another way.
+    ///
+    /// With `canMoveStart`, they pass a start that is just beside the road. The way before
+    /// changes, too, and is returned as well.
     static func way(
         from start: Coordinate, to end: Coordinate, on roads: [MKDirectionsTransportType],
-        after before: Way, ahead: Way?
-    ) async -> Way? {
-        let found = await ways(from: start, to: end, on: roads, all: true)
-        if let way = found.first(where: { $0.goesOn(after: before) }) { return way }
-        guard var best = found.first else { return nil }
+        canMoveStart: Bool, after leg: () async -> RoutePart.Leg?
+    ) async -> (before: Way?, way: Way)? {
+        // Doesn't wait for the leg before, which can still be searched itself.
+        async let search = ways(from: start, to: end, on: roads, all: true)
+        let leg = await leg()
+        let found = await search
+        guard let best = found.first else { return nil }
+        guard let leg, !best.goesOn(after: leg.way) else { return (nil, best) }
+        if canMoveStart, let (before, after) = await passing(leg.way, best, on: roads) { return (before, after) }
+        if let way = found.first(where: { $0.goesOn(after: leg.way) }) { return (nil, way) }
+        return (nil, await goOn(after: leg.way, ahead: leg.ahead, to: end, on: roads, insteadOf: best))
+    }
 
+    /// Goes on ahead until another way begins there. If there is none, turning round is all
+    /// that is left.
+    private static func goOn(
+        after before: Way, ahead: Way?, to end: Coordinate, on roads: [MKDirectionsTransportType],
+        insteadOf best: Way
+    ) async -> Way {
         var road = ahead
         if road.map({ $0.length < 500 }) ?? true {
             let known = road.map { before + $0 } ?? before
@@ -68,7 +98,7 @@ enum Directions {
         // At the next corner is still better than on the spot.
         if let exit = road.exits.first {
             let stretch = road.split(at: exit).before
-            if let way = await way(from: stretch.path.last!, to: end, on: roads) { best = stretch + way }
+            if let way = await way(from: stretch.path.last!, to: end, on: roads) { return stretch + way }
         }
         return best
     }
@@ -77,7 +107,7 @@ enum Directions {
     private static func leave(
         _ road: Way, to end: Coordinate, on roads: [MKDirectionsTransportType], exits: Int
     ) async -> Way? {
-        // Apple only answers about 50 questions in a minute.
+        // Not all of them, because Apple only answers so many questions.
         for exit in road.exits.prefix(exits) {
             let stretch = road.split(at: exit).before
             let place = stretch.path.last!
