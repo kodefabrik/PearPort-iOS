@@ -9,6 +9,11 @@ RUN rustup target add aarch64-apple-ios
 # Swift must be the same version as the one inside Xcode: Xcode 27.3 has 6.4.4.
 FROM swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
 
+# xtool packs the signed app with zip.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends zip \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY --from=rust /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup \
