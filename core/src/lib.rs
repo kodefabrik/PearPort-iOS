@@ -2,6 +2,7 @@
 //! They are described in pearport_core.h.
 
 mod direct;
+pub mod image;
 mod link;
 
 use std::ffi::{CStr, c_char};

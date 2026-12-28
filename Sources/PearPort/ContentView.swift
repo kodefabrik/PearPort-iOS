@@ -7,15 +7,20 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Connection") {
+                Section("Without network") {
+                    LabeledContent("Reported", value: reported)
+                    Button("Set to Eiffel Tower") {
+                        Task { await test.setLocationWithoutNetwork() }
+                    }
+                    Button("Check") { Task { await test.checkWithoutNetwork() } }
+                    Button("Clear") { Task { await test.clearLocationWithoutNetwork() } }
+                }
+                Section("Over Wi-Fi") {
                     Button("Connect") { Task { await test.connect() } }
                     Button("Install Developer Image") { Task { await test.installImage() } }
                         .disabled(!test.isConnected)
                     Button("Disconnect", role: .destructive) { Task { await test.disconnect() } }
                         .disabled(!test.isConnected)
-                }
-                Section("Location") {
-                    LabeledContent("Reported", value: reported)
                     Button("Set to Eiffel Tower") { Task { await test.setLocation() } }
                         .disabled(!test.isConnected)
                     Button("Clear") { Task { await test.clearLocation() } }

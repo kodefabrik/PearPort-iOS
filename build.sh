@@ -4,6 +4,7 @@
 #   ./build.sh sdk <Xcode.xip>   once: take the iOS SDK out of Xcode 27.3 (needs 10 GB free, keeps 3.5)
 #   ./build.sh login             once: sign in with the Apple account for test builds
 #   ./build.sh                   build, sign and install on the connected iPhone
+#   ./build.sh image             install Apple's developer image, again after every restart of the iPhone
 #   ./build.sh pair              give the installed app its pairing record
 #   ./build.sh compile           only build, needs no iPhone and no login
 #   ./build.sh test              run the tests
@@ -25,7 +26,7 @@ case $command in
         [ $# -eq 1 ] || fail "Usage: ./build.sh sdk <Xcode.xip>"
         xcode=$(realpath -e -- "$1") || exit 1
         ;;
-    login | compile | install | pair | test | shell) ;;
+    login | compile | install | image | pair | test | shell) ;;
     *) fail "Unknown command: $command. The top of build.sh lists the commands." ;;
 esac
 cd "$(dirname "$0")"
@@ -77,6 +78,19 @@ build_core() {
         core/PearPortCore.xcframework/ios-arm64/
 }
 
+# Downloads what is missing of the developer image. The iPhone only accepts it with a
+# signature from Apple, so a changed file can't be installed.
+download_developer_image() {
+    local source=https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/main/PersonalizedImages/Xcode_iOS_DDI_Cryptex
+    local folder=$data/developer-image file
+    mkdir -p "$folder"
+    for file in BuildManifest.plist Image.dmg Image.dmg.{trustcache,cryptex_info,root_hash}; do
+        [ -f "$folder/$file" ] && continue
+        curl --fail --location --silent --show-error --output "$folder/$file.part" "$source/$file"
+        mv "$folder/$file.part" "$folder/$file"
+    done
+}
+
 case $command in
     sdk)
         in_docker --mount "type=bind,src=$xcode,dst=/tmp/Xcode.xip,readonly" -- \
@@ -95,6 +109,11 @@ case $command in
         need_sdk
         build_core
         with_iphone xtool dev run --usb
+        ;;
+    image)
+        download_developer_image
+        in_docker --workdir /src/core -- cargo build --locked --release --example image
+        with_iphone core/target/release/examples/image /home/build/developer-image
         ;;
     pair)
         in_docker --workdir /src/core -- cargo build --locked --release --example pair

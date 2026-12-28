@@ -15,6 +15,7 @@ final class ConnectionTest: NSObject {
     private(set) var reported: CLLocation?
 
     private let link = DeviceLink()
+    private let service = TestService()
     private let locationManager = CLLocationManager()
     private let network = NWPathMonitor()
     private var holding: Task<Void, Never>?
@@ -47,8 +48,7 @@ final class ConnectionTest: NSObject {
         await run("Connect") {
             let file = URL.documentsDirectory.appending(path: "PairingRecord.plist")
             guard let record = try? Data(contentsOf: file) else {
-                throw DeviceLink.Failure(
-                    errorDescription: "Pairing record missing. Run ./build.sh pair on the computer.")
+                throw Failure("Pairing record missing. Run ./build.sh pair on the computer.")
             }
             let result = try await self.link.connect(record: record)
             self.isConnected = true
@@ -67,9 +67,46 @@ final class ConnectionTest: NSObject {
         await run("Set") {
             let result = try await self.link.set(
                 latitude: Self.target.latitude, longitude: Self.target.longitude)
-            self.hold()
+            self.hold {
+                _ = try await self.link.set(
+                    latitude: Self.target.latitude, longitude: Self.target.longitude)
+            }
             return result
         }
+    }
+
+    /// Sets the location once and only watches it after that, to see whether it stays.
+    func setLocationWithoutNetwork() async {
+        await run("Set without network") {
+            try await self.service.set(CLLocation(
+                latitude: Self.target.latitude, longitude: Self.target.longitude))
+            var arrived = false
+            self.hold {
+                // The change takes a moment, so the old location doesn't count at first.
+                if self.reportsTarget == true {
+                    arrived = true
+                } else if arrived {
+                    throw Failure("the iPhone reports another location")
+                }
+            }
+            return "Location set"
+        }
+    }
+
+    func checkWithoutNetwork() async {
+        await run("Check") {
+            guard let location = try await self.service.current() else {
+                return "The service simulates no location"
+            }
+            return Self.isTarget(location)
+                ? "The service simulates the test location" : "The service simulates another location"
+        }
+    }
+
+    func clearLocationWithoutNetwork() async {
+        stopHolding()
+        await service.close()
+        write("Clear without network: connection closed")
     }
 
     func clearLocation() async {
@@ -89,9 +126,9 @@ final class ConnectionTest: NSObject {
         try? FileManager.default.removeItem(at: Self.logFile)
     }
 
-    /// Repeats the location every 4 seconds, also in the background, and notes for how
-    /// long that worked and whether iOS paused the app in between.
-    private func hold() {
+    /// Does something every 4 seconds, also in the background, and notes for how long
+    /// that worked and whether iOS paused the app in between.
+    private func hold(by repeating: @escaping () async throws -> Void) {
         holding?.cancel()
         isHolding = true
         // Receiving locations is what lets the app keep running in the background.
@@ -110,8 +147,7 @@ final class ConnectionTest: NSObject {
                 }
                 last = now
                 do {
-                    _ = try await link.set(
-                        latitude: Self.target.latitude, longitude: Self.target.longitude)
+                    try await repeating()
                 } catch {
                     guard !Task.isCancelled else { return }
                     write("Lost after \((now - start).components.seconds) s: \(error.localizedDescription)")
@@ -144,6 +180,12 @@ final class ConnectionTest: NSObject {
         }
     }
 
+    private var reportsTarget: Bool? { reported.map(Self.isTarget) }
+
+    private static func isTarget(_ location: CLLocation) -> Bool {
+        location.distance(from: CLLocation(latitude: target.latitude, longitude: target.longitude)) < 1000
+    }
+
     private func networkChanged(to name: String) {
         guard name != lastNetwork else { return }
         lastNetwork = name
@@ -170,10 +212,10 @@ extension ConnectionTest: @MainActor CLLocationManagerDelegate {
         guard let location = locations.last else { return }
         let jumped = reported.map { $0.distance(from: location) > 1000 } ?? true
         reported = location
-        // Only says how far away it is: the log gets shared, the real location shouldn't.
+        // Only says whether it is the test location: the log gets shared, and the real
+        // location shouldn't be in it.
         if jumped {
-            let target = CLLocation(latitude: Self.target.latitude, longitude: Self.target.longitude)
-            write(location.distance(from: target) < 1000
+            write(Self.isTarget(location)
                 ? "iPhone reports the test location" : "iPhone reports another location")
         }
     }

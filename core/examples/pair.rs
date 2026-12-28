@@ -3,6 +3,8 @@
 //! Runs on the computer, through "./build.sh pair". The app can't make the record
 //! itself: iOS only accepts new pairings over the cable.
 
+mod usb;
+
 use std::error::Error;
 
 use idevice::{
@@ -11,7 +13,7 @@ use idevice::{
     house_arrest::HouseArrestClient,
     installation_proxy::InstallationProxyClient,
     lockdown::LockdownClient,
-    usbmuxd::{Connection, UsbmuxdAddr, UsbmuxdConnection},
+    usbmuxd::UsbmuxdAddr,
 };
 use uuid::Uuid;
 
@@ -25,13 +27,7 @@ fn new_id() -> String {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let device = UsbmuxdConnection::default()
-        .await?
-        .get_devices()
-        .await?
-        .into_iter()
-        .find(|device| device.connection_type == Connection::Usb)
-        .ok_or("No iPhone is connected with a cable.")?;
+    let device = usb::iphone().await?;
     let provider = device.to_provider(UsbmuxdAddr::default(), "PearPort");
 
     // Look for the app first, so that a missing one doesn't leave a useless pairing.

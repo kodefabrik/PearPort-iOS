@@ -14,14 +14,13 @@ use std::{
 use idevice::{
     IdeviceError, IdeviceService, ReadWrite, RsdService,
     core_device_proxy::CoreDeviceProxy,
-    cryptexd::{Cryptex1Assets, install_ddi},
+    cryptexd::install_ddi,
     dvt::{location_simulation::LocationSimulationClient, remote_server::RemoteServerClient},
     heartbeat::HeartbeatClient,
     lockdown::LockdownClient,
     pairing_file::PairingFile,
     rsd::RsdHandshake,
     tcp::handle::AdapterHandle,
-    tss::select_cryptex_build_identity,
 };
 use tokio::{
     runtime::Builder,
@@ -29,7 +28,10 @@ use tokio::{
     time::{Instant, sleep, timeout},
 };
 
-use crate::direct::{ThisDevice, own_address};
+use crate::{
+    direct::{ThisDevice, own_address},
+    image::read_image,
+};
 
 /// The handshakes wait forever by themselves if the other side stays silent.
 const SETUP_LIMIT: Duration = Duration::from_secs(10);
@@ -303,19 +305,6 @@ async fn install_image(
         }
         sleep(Duration::from_millis(500)).await;
     }
-}
-
-/// Reads the files as they are named in the DeveloperDiskImage repository.
-async fn read_image(folder: &Path) -> Result<Cryptex1Assets, IdeviceError> {
-    let read = |name: &str| tokio::fs::read(folder.join(name));
-    let manifest: plist::Dictionary = plist::from_bytes(&read("BuildManifest.plist").await?)?;
-    Ok(Cryptex1Assets::from_parts(
-        read("Image.dmg").await?,
-        read("Image.dmg.trustcache").await?,
-        read("Image.dmg.cryptex_info").await?,
-        read("Image.dmg.root_hash").await?,
-        select_cryptex_build_identity(&manifest)?.clone(),
-    ))
 }
 
 #[cfg(test)]

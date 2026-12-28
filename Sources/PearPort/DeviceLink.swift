@@ -6,10 +6,6 @@ import PearPortCore
 /// The Rust functions block, so they run on a queue of their own instead of the
 /// threads that the rest of the app shares.
 actor DeviceLink {
-    struct Failure: LocalizedError {
-        let errorDescription: String?
-    }
-
     private let queue = DispatchSerialQueue(label: "DeviceLink", qos: .userInitiated)
     private var link: OpaquePointer?
 
@@ -53,7 +49,7 @@ actor DeviceLink {
     }
 
     private func connected() throws -> OpaquePointer {
-        guard let link else { throw Failure(errorDescription: "Not connected.") }
+        guard let link else { throw Failure("Not connected.") }
         return link
     }
 
@@ -64,7 +60,7 @@ actor DeviceLink {
             message.pointee = 0
             let succeeded = body(message, buffer.count)
             let text = String(cString: message)
-            guard succeeded else { throw Failure(errorDescription: text) }
+            guard succeeded else { throw Failure(text) }
             return text
         }
     }
