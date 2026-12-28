@@ -1,5 +1,5 @@
 /// How to move, with the same speeds as PearPort for the desktop.
-public enum Travel: String, CaseIterable, Sendable {
+public enum Travel: String, CaseIterable, Codable, Sendable {
     case walk, run, ride, drive
 
     public var kilometersPerHour: Double {

@@ -19,19 +19,25 @@ public struct Playback: Equatable, Sendable {
     private var distance = 0.0
     /// The speed of a car, which takes a while to change.
     private var velocity = 0.0
+    private var drift: Drift?
 
-    /// Returns nil for a trip without parts.
-    public init?(_ trip: Trip) {
+    /// Returns nil for a trip without parts. With a seed, the speeds drift a little, like
+    /// those of a person. Without one, they are exact.
+    public init?(_ trip: Trip, driftSeed: UInt64? = nil) {
         guard let first = trip.parts.first else { return nil }
         self.trip = trip
         line = first.route
+        drift = driftSeed.map(Drift.init)
     }
 
     public var part: Trip.Part { trip.parts[index] }
     public var hasNext: Bool { index + 1 < trip.parts.count }
     public var position: Route.Position { line.position(at: distance) }
     /// In meters per second, and zero while it waits.
-    public var speed: Double { waiting > 0 || isFinished ? 0 : line.pace == nil ? part.speed : velocity }
+    public var speed: Double {
+        if waiting > 0 || isFinished { return 0 }
+        return line.pace == nil ? drifting(around: part.speed) : velocity
+    }
     /// The meters it needs to react to a change. A car has to brake.
     public var lead: Double {
         guard line.pace != nil else { return max(part.speed * 3, 3) }
@@ -98,7 +104,7 @@ public struct Playback: Equatable, Sendable {
     /// Goes on with another trip, which has to begin at this position. The speed stays.
     public mutating func change(to trip: Trip) {
         guard var new = Playback(trip) else { return }
-        new.velocity = velocity
+        (new.velocity, new.drift) = (velocity, drift)
         self = new
     }
 
@@ -144,12 +150,7 @@ public struct Playback: Equatable, Sendable {
             if let pace = line.pace {
                 guard drive(pace, for: &seconds) else { return }
             } else {
-                let time = (line.length - distance) / part.speed
-                guard time <= seconds else {
-                    distance += part.speed * seconds
-                    return
-                }
-                seconds -= time
+                guard keepOn(for: &seconds) else { return }
             }
             distance = line.length
             if trip.isGrowing, !hasNext {
@@ -162,14 +163,37 @@ public struct Playback: Equatable, Sendable {
         }
     }
 
+    private func drifting(around speed: Double) -> Double { drift?.speed(around: speed) ?? speed }
+
+    /// Moves at the speed of the part. Returns whether it reached the end before the time
+    /// was over.
+    private mutating func keepOn(for seconds: inout Double) -> Bool {
+        let usual = part.speed
+        while seconds > 0 {
+            let time = drift == nil ? seconds : min(seconds, 0.1)
+            drift?.advance(by: time, at: usual)
+            let speed = drifting(around: usual)
+            let needed = (line.length - distance) / speed
+            guard needed > time else {
+                seconds -= needed
+                return true
+            }
+            distance += speed * time
+            seconds -= time
+        }
+        return false
+    }
+
     /// Moves like a car. Returns whether it reached the end before the time was over.
     private mutating func drive(_ pace: Pace, for seconds: inout Double) -> Bool {
         let end = endSpeed
         while seconds > 0 {
             let time = min(seconds, 0.1)
             let left = line.length - distance
+            let usual = pace.speed(at: distance)
+            drift?.advance(by: time, at: usual)
             velocity = min(
-                velocity + Pace.acceleration * time, pace.speed(at: distance),
+                velocity + Pace.acceleration * time, drifting(around: usual),
                 (end * end + 2 * Pace.braking * left).squareRoot())
             // Never so slow that it doesn't arrive.
             let way = max(velocity, 0.5) * time

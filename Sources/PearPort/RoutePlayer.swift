@@ -30,7 +30,7 @@ final class RoutePlayer {
     /// Starts a trip, or goes on after a pause or after the end.
     func play(_ trip: Trip) async {
         self.trip = trip
-        guard state != .playing, var next = playback ?? Playback(trip) else { return }
+        guard state != .playing, var next = playback ?? Playback(trip, driftSeed: .random(in: .min ... .max)) else { return }
         next.update(trip)
         next.goOn()
 

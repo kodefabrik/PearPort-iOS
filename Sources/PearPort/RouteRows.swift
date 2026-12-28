@@ -184,6 +184,34 @@ struct StayRow: View {
     }
 }
 
+struct SaveRow: View {
+    let save: () -> Void
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: save) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Save Route")
+                    Text("A file with its speeds, rounds and waits")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "square.and.arrow.down")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.tint)
+                    .frame(width: 44, height: 34)
+            }
+            .padding(.vertical, 10)
+            .contentShape(.rect)
+            .opacity(isEnabled ? 1 : 0.4)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct SpeedTile: View {
     let symbol: String
     let text: String
@@ -225,13 +253,14 @@ extension Travel {
     }
 }
 
-/// The trip as a file for PearPort on the desktop, and for other map apps.
+/// The trip as a file, with its speeds, rounds and waits. PearPort on the desktop and other
+/// map apps see its line.
 struct RouteFile: Transferable {
-    let trip: Trip
+    let parts: [SavedPart]
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .geoJSON) {
-            try GeoJSON.data(for: $0.trip.parts.map(\.route.points))
+            try GeoJSON.data(for: $0.parts)
         }
         .suggestedFileName("Route.geojson")
     }

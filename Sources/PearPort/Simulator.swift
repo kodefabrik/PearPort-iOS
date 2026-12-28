@@ -240,11 +240,18 @@ final class Simulator: NSObject {
     /// Shows in the log whether the real location slips through between two steps.
     private func noteStray(_ report: CLLocation, from target: CLLocation) {
         let distance = report.distance(from: target)
-        guard hasArrived, distance > 40 + max(target.speed, 0) * 5, strayNotes < 100 else { return }
+        guard hasArrived, !isLate(report), distance > 40 + max(target.speed, 0) * 5, strayNotes < 100
+        else { return }
         strayNotes += 1
         let isSimulated = report.sourceInformation?.isSimulatedBySoftware ?? false
         Log.write("Stray report: \(Int(distance)) m away, simulated: \(isSimulated), "
             + "\(Int(-report.timestamp.timeIntervalSinceNow * 1000)) ms old")
+    }
+
+    /// iOS can hold reports back for 20 seconds, and then deliver all of them at once. They
+    /// are about places the route has passed already.
+    private func isLate(_ report: CLLocation) -> Bool {
+        report.sourceInformation?.isSimulatedBySoftware == true && report.timestamp.timeIntervalSinceNow < -3
     }
 
     /// The place that is set, or else the real location, if one is known already.
@@ -283,7 +290,7 @@ extension Simulator: @MainActor CLLocationManagerDelegate {
             return
         }
         // The change takes a moment, so the old location doesn't count at first.
-        guard hasArrived else { return }
+        guard hasArrived, !isLate(reported) else { return }
         strays += 1
         // A single one can slip in between two steps of a route.
         if strays == 3 {

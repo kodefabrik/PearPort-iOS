@@ -674,3 +674,52 @@ struct PaceTests {
         #expect(estimate([], 0).isEmpty)
     }
 }
+
+struct DriftTests {
+    /// The speeds every half a second, in kilometers per hour.
+    private func speeds(at speed: Double, isCar: Bool, seed: UInt64) -> [Double] {
+        let limits = isCar ? [Limit(point: 0, speed: speed / 3.6)] : nil
+        let route = Route([point(east: 0), point(east: 60_000)], limits: limits)!
+        var playback = Playback(Trip(parts: [.init(route: route, speed: speed / 3.6)]), driftSeed: seed)!
+        // Until the car is at its speed.
+        playback.advance(by: 40)
+        return (0..<1200).map { _ in
+            playback.advance(by: 0.5)
+            return playback.speed * 3.6
+        }
+    }
+
+    @Test(arguments: [(40.0, true, 2.7), (40, false, 2.7), (6, false, 0.4), (90, true, 1.01), (130, true, 1.01)])
+    func variesTheSpeed(_ speed: Double, _ isCar: Bool, _ most: Double) {
+        for seed in UInt64(1)...5 {
+            let speeds = speeds(at: speed, isCar: isCar, seed: seed)
+            #expect(speeds.allSatisfy { abs($0 - speed) <= most })
+            #expect(speeds.max()! - speeds.min()! > most)
+            // Neither faster nor slower on the whole, and nothing sudden.
+            #expect(abs(speeds.reduce(0, +) / 1200 - speed) < most / 4)
+            #expect(zip(speeds, speeds.dropFirst()).allSatisfy { abs($0 - $1) < most / 2 })
+        }
+    }
+
+    @Test func showsManySpeedsInTown() {
+        let shown = Set(speeds(at: 40, isCar: true, seed: 1).map { Int($0.rounded()) })
+        #expect(shown.isSuperset(of: [38, 39, 40, 41, 42]) && shown.isSubset(of: Set(37...43)))
+    }
+
+    @Test func isTheSameForACopy() {
+        let route = Route([point(east: 0), point(east: 5000)])!
+        let trip = Trip(parts: [.init(route: route, speed: 10)])
+        var playback = Playback(trip, driftSeed: 7)!
+        for _ in 0..<50 {
+            var copy = playback
+            copy.advance(by: 0.5)
+            playback.advance(by: 0.5)
+            #expect(copy == playback)
+        }
+        let speed = playback.speed
+        playback.change(to: trip)
+        #expect(playback.speed == speed && speed != 10)
+        playback.advance(by: 600)
+        #expect(playback.isFinished)
+    }
+}

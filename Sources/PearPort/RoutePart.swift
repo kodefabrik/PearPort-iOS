@@ -155,6 +155,39 @@ struct RoutePart: Identifiable, Equatable {
     }
 }
 
+// MARK: Saving
+
+extension RoutePart {
+    init(_ saved: SavedPart) {
+        self.init(
+            start: saved.legs.first?.start, travel: saved.travel, customSpeed: saved.customSpeed,
+            keepsLimits: saved.keepsLimits, followsRoads: saved.followsRoads, rounds: saved.rounds,
+            stay: saved.stay, endsAtPoint: saved.stay > 0)
+        let roads = roads
+        legs = saved.legs.map { Leg($0, roads: roads) }
+    }
+
+    var saved: SavedPart {
+        SavedPart(
+            legs: legs.map(\.saved), travel: travel, customSpeed: customSpeed, keepsLimits: keepsLimits,
+            followsRoads: followsRoads, rounds: rounds, stay: stay)
+    }
+}
+
+extension RoutePart.Leg {
+    /// Has its roads already, so that nothing is searched again.
+    fileprivate init(_ saved: SavedPart.Leg, roads: [MKDirectionsTransportType]) {
+        self.init(from: saved.start, to: saved.end)
+        (way, wayBack, self.roads) = (saved.way, saved.wayBack, roads)
+        (isFixed, isFromFile) = (saved.isFixed, saved.isFromFile)
+    }
+
+    fileprivate var saved: SavedPart.Leg {
+        SavedPart.Leg(
+            start: start, end: end, way: way, wayBack: wayBack, isFixed: isFixed, isFromFile: isFromFile)
+    }
+}
+
 // MARK: Changing it
 
 extension RoutePart {

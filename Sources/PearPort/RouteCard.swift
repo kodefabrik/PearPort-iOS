@@ -11,6 +11,9 @@ struct RouteCard: View {
     @State private var isPreparing = false
     @State private var typing: Typing?
     @State private var text = ""
+    @State private var isSaving = false
+    /// The trip as it was when saving began.
+    @State private var file: RouteFile?
 
     /// What is typed into the alert.
     private enum Typing { case speed, stay }
@@ -50,6 +53,11 @@ struct RouteCard: View {
         .swipeActionsContainer()
         .safeAreaBar(edge: .top, spacing: 0) { header }
         .animation(.smooth(duration: 0.25), value: planner.parts.count)
+        .fileExporter(
+            isPresented: $isSaving, item: file, contentTypes: [.geoJSON], defaultFilename: "Route"
+        ) { result in
+            if case .failure(let error) = result { simulator.show(error) }
+        }
         .alert(
             typing == .stay ? "Wait at the End" : "Custom Speed",
             isPresented: Binding { typing != nil } set: { if !$0 { typing = nil } },
@@ -69,11 +77,11 @@ struct RouteCard: View {
 
     private var header: some View {
         CardHeader(title: title, subtitle: subtitle) {
-            if let trip = planner.trip, !isActive {
-                ShareLink(item: RouteFile(trip: trip), preview: SharePreview("Route")) {
+            if let parts = planner.saved {
+                ShareLink(item: RouteFile(parts: parts), preview: SharePreview("Route")) {
                     RoundIcon("square.and.arrow.up")
                 }
-                .accessibilityLabel("Export")
+                .accessibilityLabel("Share")
             } else {
                 Color.clear
             }
@@ -133,6 +141,7 @@ struct RouteCard: View {
                     player.change(to: planner.changeCourse())
                     planner.isEditing = isPlaying
                 }
+                .disabled(!planner.canChangeCourse)
                 EndMenu(planner: planner, player: player, simulator: simulator) {
                     TileLabel(title: "End", systemImage: "stop.fill")
                 }
@@ -157,6 +166,7 @@ struct RouteCard: View {
             return planner.isEditing ? "Tap the map to choose where to go next." : nil
         }
         if player.state == .paused {
+            guard planner.canChangeCourse else { return "Tap the map to choose where to go next." }
             return "Tap the map to go on from the end, or press Change to go somewhere else from here."
         }
         if player.playback?.hasMore == false { return "Tap the map to go on from here." }
@@ -333,6 +343,12 @@ struct RouteCard: View {
             }
             .padding(.vertical, 10)
             .disabled(player.playback != nil || isPreparing)
+            Divider()
+            SaveRow {
+                file = planner.saved.map(RouteFile.init)
+                isSaving = file != nil
+            }
+            .disabled(planner.saved == nil)
         }
         .padding(.horizontal, 16)
         .background(.fill.quaternary, in: .rect(cornerRadius: 20))

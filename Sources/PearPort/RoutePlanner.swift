@@ -17,6 +17,8 @@ final class RoutePlanner {
     private(set) var started = 0
     /// The lines that were followed before the course changed.
     private var trail: [[Coordinate]] = []
+    /// The part that is left after changing the course, until there is a new place to go.
+    private var openCourse: RoutePart.ID?
     /// Counts what can't be removed any more, so that it can be felt.
     private(set) var refusals = 0
     /// Lets a tap on the map change the trip while it is moving.
@@ -62,6 +64,15 @@ final class RoutePlanner {
         return Trip(parts: ready, isGrowing: isSearching)
     }
 
+    /// Whether there is something ahead to give up.
+    var canChangeCourse: Bool { parts.count > 1 || parts[0].id != openCourse || parts[0].legs.count > 1 }
+
+    /// What goes into a file. Nil while the way is still changing.
+    var saved: [SavedPart]? {
+        let parts = parts.filter { !$0.legs.isEmpty }
+        return isBusy || parts.isEmpty ? nil : parts.map(\.saved)
+    }
+
     var drawing: RouteDrawing {
         var drawing = RouteDrawing(lines: trail.map { .init(path: $0, isTrail: true) })
         for part in parts {
@@ -95,7 +106,15 @@ final class RoutePlanner {
         // The file belongs to another app, such as Files.
         let isScoped = file.startAccessingSecurityScopedResource()
         defer { if isScoped { file.stopAccessingSecurityScopedResource() } }
-        let points = try GeoJSON.points(from: Data(contentsOf: file))
+        let data = try Data(contentsOf: file)
+        if let saved = GeoJSON.parts(from: data) {
+            open()
+            parts = saved.map(RoutePart.init)
+            selection = parts[0].id
+            // The others follow, because each one begins where the one before ends.
+            return join(0)
+        }
+        let points = try GeoJSON.points(from: data)
         open()
         parts[0].start = points[0]
         parts[0].legs = [.init(Way(path: points), isFromFile: true)]
@@ -255,6 +274,7 @@ final class RoutePlanner {
         if let end { leg.moveEnd(to: end) }
         parts[0].legs = [leg]
         parts[0].join()
+        openCourse = parts[0].id
         started = 1
         return trip
     }
