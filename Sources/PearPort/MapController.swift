@@ -42,8 +42,9 @@ final class MapController: NSObject {
     @ObservationIgnored var coveredFraction = 0.0
     /// Called after the pin was dragged, with the old and the new place.
     @ObservationIgnored var pinMoved: (Place, Place) -> Void = { _, _ in }
-    /// Called with the points that are tapped while a route is drawn.
-    @ObservationIgnored var tapped: (Coordinate) -> Void = { _ in }
+    /// Called with the points that are tapped while a route is drawn, and how many meters
+    /// a finger can be off.
+    @ObservationIgnored var tapped: (Coordinate, Double) -> Void = { _, _ in }
     /// While a route is drawn, a tap adds a point and there is no pin.
     @ObservationIgnored var isDrawing = false {
         didSet {
@@ -184,16 +185,16 @@ final class MapController: NSObject {
 // MARK: Routes
 
 extension MapController {
-    func draw(_ legs: [RoutePlanner.Leg], from start: Coordinate?, loopLeg: Int?) {
+    func draw(_ drawing: RouteDrawing) {
         view.removeOverlays(view.overlays)
-        for (index, leg) in legs.enumerated() {
-            let line = RouteLine(coordinates: leg.path.map(\.onMap), count: leg.path.count)
-            line.isPending = leg.isSearching
-            line.isLoop = loopLeg.map { index >= $0 } ?? false
-            view.addOverlay(line, level: .aboveRoads)
+        for line in drawing.lines {
+            let overlay = RouteLine(coordinates: line.path.map(\.onMap), count: line.path.count)
+            overlay.color = line.isLoop ? .systemGreen : .systemBlue
+            overlay.alpha = line.isPending ? 0.35 : line.isFaded ? 0.55 : 1
+            view.addOverlay(overlay, level: .aboveRoads)
         }
         view.removeAnnotations(dots)
-        dots = ([start].compactMap(\.self) + legs.map(\.end)).map(RouteDot.init)
+        dots = drawing.dots.map(RouteDot.init)
         view.addAnnotations(dots)
     }
 
@@ -216,16 +217,19 @@ extension MapController {
             return (dot: dot, distance: hypot(center.x - point.x, center.y - point.y))
         }.min { $0.distance < $1.distance }
         if let near, near.distance < 22 {
-            tapped(Coordinate(near.dot.coordinate))
+            tapped(Coordinate(near.dot.coordinate), 0)
         } else {
-            tapped(Coordinate(view.convert(point, toCoordinateFrom: view)))
+            let place = Coordinate(view.convert(point, toCoordinateFrom: view))
+            let beside = CGPoint(x: point.x + 18, y: point.y)
+            tapped(place, place.distance(to: Coordinate(view.convert(beside, toCoordinateFrom: view))))
         }
     }
 }
 
 private final class RouteLine: MKPolyline {
-    var isPending = false
-    var isLoop = false
+    /// Green shows a loop, as in the desktop version.
+    var color = UIColor.systemBlue
+    var alpha = 1.0
 }
 
 private final class RouteDot: NSObject, MKAnnotation {
@@ -254,9 +258,8 @@ extension MapController: MKMapViewDelegate {
     func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
         guard let line = overlay as? RouteLine else { return MKOverlayRenderer(overlay: overlay) }
         let renderer = MKPolylineRenderer(polyline: line)
-        // Green shows a loop, as in the desktop version.
-        renderer.strokeColor = line.isLoop ? .systemGreen : .systemBlue
-        renderer.alpha = line.isPending ? 0.35 : 1
+        renderer.strokeColor = line.color
+        renderer.alpha = line.alpha
         renderer.lineWidth = 6
         renderer.lineCap = .round
         renderer.lineJoin = .round

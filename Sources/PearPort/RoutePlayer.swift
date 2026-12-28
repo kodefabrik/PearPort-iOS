@@ -2,38 +2,58 @@ import Foundation
 import Observation
 import PearPortKit
 
-/// Moves the iPhone along a route, also while other apps are in front.
+/// Moves the iPhone along a trip, also while other apps are in front.
 @MainActor @Observable
 final class RoutePlayer {
     enum State { case idle, playing, paused }
 
     private(set) var state = State.idle
     /// Changes with every step.
-    private(set) var playback: Playback?
+    private(set) var playback: Playback? {
+        didSet {
+            if playback?.part.id != part { part = playback?.part.id }
+        }
+    }
+    /// The part it is on. Separate, because it changes rarely.
+    private(set) var part: Trip.Part.ID?
 
     @ObservationIgnored private let simulator: Simulator
     /// Belongs to the steps that are running, so that older ones stop.
     @ObservationIgnored private var run: UUID?
+    /// The latest version, which can change at any moment.
+    @ObservationIgnored private var trip: Trip?
 
     init(simulator: Simulator) {
         self.simulator = simulator
     }
 
-    /// Starts a route, or goes on after a pause or after the end.
-    func play(_ route: Route, wayBack: Route?, speed: Double, repeats: Bool) async {
-        guard state != .playing else { return }
-        if playback?.route != route { playback = Playback(route: route, speed: speed, repeats: repeats) }
-        change(wayBack: wayBack, speed: speed, repeats: repeats)
-        playback?.restart()
-        guard let start = playback?.position else { return }
+    /// Starts a trip, or goes on after a pause or after the end.
+    func play(_ trip: Trip) async {
+        self.trip = trip
+        guard state != .playing, var next = playback ?? Playback(trip) else { return }
+        next.update(trip)
+        next.goOn()
 
         // Setting the location switches automation on if that is needed. Steps don't.
-        let place = Place(start.coordinate.onMap, name: "Route")
+        let place = Place(next.position.coordinate.onMap, name: "Route")
         guard await simulator.teleport(to: place) else { return }
+        // It can have changed in the meantime.
+        if let trip = self.trip { next.update(trip) }
+        playback = next
         state = .playing
         Log.write("Route started")
         await move()
     }
+
+    /// Takes over changes on the way.
+    func update(_ trip: Trip?) {
+        guard let trip else { return }
+        self.trip = trip
+        playback?.update(trip)
+    }
+
+    /// Goes on with the next part after this round.
+    func moveOn() { playback?.moveOn() }
 
     func pause() {
         guard state == .playing else { return }
@@ -58,13 +78,6 @@ final class RoutePlayer {
         playback = nil
     }
 
-    func change(wayBack: Route?, speed: Double, repeats: Bool) {
-        guard let route = playback?.route else { return }
-        playback?.wayBack = wayBack ?? route.reversed
-        playback?.speed = speed
-        playback?.repeats = repeats
-    }
-
     private func move() async {
         let run = UUID()
         self.run = run
@@ -72,13 +85,14 @@ final class RoutePlayer {
         var last = clock.now
         while true {
             try? await Task.sleep(for: .milliseconds(500))
-            guard self.run == run, var playback else { return }
+            guard self.run == run, var next = playback else { return }
             let now = clock.now
             // After a longer break, go on from here instead of jumping ahead.
-            playback.advance(by: min((now - last) / .seconds(1), 5))
+            let seconds = min((now - last) / .seconds(1), 5)
+            next.advance(by: seconds)
             last = now
             do {
-                guard try await simulator.step(to: playback.position, speed: playback.speed) else {
+                guard try await simulator.step(to: next.position, speed: next.speed) else {
                     if self.run == run { reset() }
                     return
                 }
@@ -90,14 +104,9 @@ final class RoutePlayer {
                 return
             }
             guard self.run == run else { return }
-            // These can have changed during the step.
-            if let current = self.playback {
-                playback.wayBack = current.wayBack
-                playback.speed = current.speed
-                playback.repeats = current.repeats
-            }
-            self.playback = playback
-            if playback.isFinished {
+            // The same step again, because the trip can have changed in the meantime.
+            playback?.advance(by: seconds)
+            if let playback, playback.isFinished {
                 self.run = nil
                 state = .idle
                 simulator.arrive(at: playback.position)

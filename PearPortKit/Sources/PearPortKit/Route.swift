@@ -11,6 +11,10 @@ public struct Route: Equatable, Sendable {
     /// Where a loop begins, in meters from the start. The part before it is the way to the
     /// loop. Nil if the end doesn't meet the route anywhere.
     public let loopStart: Double?
+    /// Where a traffic light could be, in meters from the start.
+    public let crossings: [Double]
+    /// The points where someone turns into another street.
+    private let junctions: [Int]
     /// How far each point is from the start, in meters.
     private let distances: [Double]
 
@@ -20,17 +24,17 @@ public struct Route: Equatable, Sendable {
     /// Returns nil if there is nothing to move along.
     ///
     /// The end is connected to the point with the index `loop`. Without one, it is
-    /// connected to the start if it is close to it.
-    public init?(_ line: [Coordinate], loop: Int? = nil) {
+    /// connected to the start if it is close to it. `junctions` are indices, too.
+    public init?(_ line: [Coordinate], loop: Int? = nil, junctions: [Int] = []) {
         var points: [Coordinate] = []
-        var loopPoint: Int?
-        for (index, point) in line.enumerated() {
+        // Where each point of the line ended up.
+        let indices = line.map { point in
             if point != points.last { points.append(point) }
-            if index == loop { loopPoint = points.count - 1 }
+            return points.count - 1
         }
         guard points.count > 1 else { return nil }
 
-        if loopPoint == nil, Self.endMeetsStart(points) { loopPoint = 0 }
+        let loopPoint = loop.map { indices[$0] } ?? (Self.endMeetsStart(points) ? 0 : nil)
         if let loopPoint, points.last != points[loopPoint] { points.append(points[loopPoint]) }
         let distances = zip(points, points.dropFirst()).reduce(into: [0.0]) { distances, side in
             distances.append(distances.last! + side.0.distance(to: side.1))
@@ -39,8 +43,23 @@ public struct Route: Equatable, Sendable {
 
         self.points = points
         self.distances = distances
+        self.junctions = junctions.map { indices[$0] }
         // Without a length, there is nothing to go round.
-        loopStart = loopPoint.map { distances[$0] }.flatMap { $0 < length ? $0 : nil }
+        let loopStart = loopPoint.map { distances[$0] }.flatMap { $0 < length ? $0 : nil }
+        self.loopStart = loopStart
+        crossings = Self.crossings(
+            at: self.junctions.map { distances[$0] }, length: length, loopStart: loopStart)
+    }
+
+    /// Leaves out junctions that are close to each other or to an end, and small loops: a
+    /// roundabout has no traffic lights.
+    private static func crossings(at junctions: [Double], length: Double, loopStart: Double?) -> [Double] {
+        let end = loopStart.map { length - $0 < 500 ? $0 : length } ?? length
+        return junctions.reduce(into: []) { crossings, distance in
+            guard distance > 30, distance < end - 30 else { return }
+            if let last = crossings.last, distance < last + 100 { return }
+            crossings.append(distance)
+        }
     }
 
     /// The same 30 meters as in PearPort for the desktop. It takes three sides to go round.
@@ -56,7 +75,17 @@ public struct Route: Equatable, Sendable {
     }
 
     /// The same line in the other direction.
-    public var reversed: Route { Route(points.reversed()) ?? self }
+    public var reversed: Route {
+        Route(points.reversed(), junctions: junctions.reversed().map { points.count - 1 - $0 }) ?? self
+    }
+
+    /// Whether someone who has followed the other route this far is on this one, too.
+    func begins(like other: Route, for distance: Double) -> Bool {
+        let passed = other.distances.count { $0 <= distance }
+        return points.prefix(passed) == other.points.prefix(passed)
+            && position(at: distance).coordinate
+                .distance(to: other.position(at: distance).coordinate) < 0.5
+    }
 
     /// Where someone is after some meters.
     public func position(at distance: Double) -> Position {

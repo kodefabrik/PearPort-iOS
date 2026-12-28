@@ -52,9 +52,19 @@ struct FloatingControls: View {
 
     private var mapButtons: some View {
         VStack(spacing: 0) {
-            if planner.isOpen, player.state == .idle, planner.start != nil {
-                Button { planner.undo() } label: { icon("arrow.uturn.backward") }
-                    .accessibilityLabel("Remove Last Point")
+            if planner.isOpen {
+                if player.state == .playing {
+                    Button { planner.isEditing.toggle() } label: {
+                        icon("pencil").foregroundStyle(
+                            planner.isEditing ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    }
+                    .accessibilityLabel("Change the Route")
+                    .accessibilityAddTraits(planner.isEditing ? .isSelected : [])
+                }
+                if player.state != .playing || planner.isEditing, planner.canUndo {
+                    Button { planner.undo() } label: { icon("arrow.uturn.backward") }
+                        .accessibilityLabel("Remove Last Point")
+                }
             }
 
             Menu {
@@ -78,7 +88,9 @@ struct FloatingControls: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
-        .animation(.smooth(duration: 0.25), value: planner.start == nil)
+        .animation(.smooth(duration: 0.25), value: planner.canUndo)
+        .animation(.smooth(duration: 0.25), value: planner.isEditing)
+        .animation(.smooth(duration: 0.25), value: player.state)
     }
 
     private func icon(_ name: String) -> some View {
@@ -124,17 +136,24 @@ private struct StatusIsland: View {
     }
 }
 
-/// Shows how far it still is on a route, with the buttons to pause and end it.
+/// Shows how far it still is on a trip, with the buttons to pause and end it.
 private struct RouteIsland: View {
     let player: RoutePlayer
     let planner: RoutePlanner
     let simulator: Simulator
 
+    private var status: String {
+        guard let playback = player.playback else { return "" }
+        if playback.isStaying { return "Waiting \(RouteText.time(playback.waiting))" }
+        if playback.waiting > 0 { return "Red light" }
+        return playback.remaining.map { "\(RouteText.distance($0.meters)) left" } ?? "Round \(playback.round)"
+    }
+
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: planner.travel.symbol)
+            Image(systemName: (planner.parts.first { $0.id == player.part } ?? planner.selected).travel.symbol)
                 .foregroundStyle(.tint)
-            Text(player.playback.map { "\(RouteText.distance($0.remaining)) left" } ?? "")
+            Text(status)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
@@ -142,11 +161,8 @@ private struct RouteIsland: View {
             Button {
                 if player.state == .playing {
                     player.pause()
-                } else if let route = planner.route {
-                    Task {
-                        await player.play(
-                            route, wayBack: planner.wayBack, speed: planner.speed, repeats: planner.repeats)
-                    }
+                } else if let trip = planner.trip {
+                    Task { await player.play(trip) }
                 }
             } label: {
                 Image(systemName: player.state == .playing ? "pause.fill" : "play.fill")

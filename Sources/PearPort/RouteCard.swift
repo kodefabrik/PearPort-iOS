@@ -1,26 +1,39 @@
-import CoreTransferable
 import PearPortKit
 import SwiftUI
 
-/// The route on the map: how to travel, and the buttons to move along it.
+/// The trip on the map: its parts, how to travel, and the buttons to move along it.
 struct RouteCard: View {
     @Bindable var planner: RoutePlanner
     let player: RoutePlayer
     let simulator: Simulator
 
     @State private var isPreparing = false
-    @State private var isTypingSpeed = false
-    @State private var speedText = ""
+    @State private var typing: Typing?
+    @State private var text = ""
+
+    /// What is typed into the alert.
+    private enum Typing { case speed, stay }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if isActive, let playback = player.playback {
-                    ProgressView(value: min(max(playback.progress, 0), 1))
+                    ProgressView(value: playback.progress)
                 }
                 actions
-                speeds
-                options
+                parts
+                VStack(alignment: .leading, spacing: 12) {
+                    if planner.parts.count > 1 {
+                        Text("Part \(planner.selectedIndex + 1)").font(.headline)
+                    }
+                    Group {
+                        speeds
+                        partOptions
+                    }
+                    .disabled(planner.isSelectionOver)
+                    .opacity(planner.isSelectionOver ? 0.4 : 1)
+                }
+                tripOptions
                 hints
             }
             .padding(.horizontal, 16)
@@ -29,12 +42,17 @@ struct RouteCard: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaBar(edge: .top, spacing: 0) { header }
-        .alert("Custom Speed", isPresented: $isTypingSpeed) {
-            TextField("km/h", text: $speedText).keyboardType(.decimalPad)
-            Button("Set", action: setSpeed)
+        .animation(.smooth(duration: 0.25), value: planner.parts.count)
+        .alert(
+            typing == .stay ? "Wait at the End" : "Custom Speed",
+            isPresented: Binding { typing != nil } set: { if !$0 { typing = nil } },
+            presenting: typing
+        ) { typing in
+            TextField(typing == .stay ? "Minutes" : "km/h", text: $text).keyboardType(.decimalPad)
+            Button("Set") { set(typing) }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("In kilometers per hour, up to 15000.")
+        } message: { typing in
+            Text(typing == .stay ? "In minutes." : "In kilometers per hour, up to 15000.")
         }
     }
 
@@ -44,8 +62,8 @@ struct RouteCard: View {
 
     private var header: some View {
         CardHeader(title: title, subtitle: subtitle) {
-            if let route = planner.route, !isActive {
-                ShareLink(item: RouteFile(route: route), preview: SharePreview("Route")) {
+            if let trip = planner.trip, !isActive {
+                ShareLink(item: RouteFile(trip: trip), preview: SharePreview("Route")) {
                     RoundIcon("square.and.arrow.up")
                 }
                 .accessibilityLabel("Export")
@@ -68,19 +86,23 @@ struct RouteCard: View {
     }
 
     private var title: String {
-        guard let route = planner.route else { return "New Route" }
-        return route.isLoop ? "Loop" : "Route"
+        guard let trip = planner.trip else { return "New Route" }
+        if trip.parts.count > 1 { return "Trip" }
+        return trip.parts[0].route.isLoop ? "Loop" : "Route"
     }
 
     private var subtitle: String {
-        if isActive, let playback = player.playback {
-            let left = RouteText.describe(playback.remaining, speed: playback.speed)
-            return player.state == .paused ? "Paused, \(left) left" : "\(left) left"
-        }
         if planner.isSearching { return "Finding the way" }
+        if isActive, let playback = player.playback {
+            let left = playback.remaining.map { "\(RouteText.describe($0)) left" } ?? "no end"
+            if player.state == .paused { return "Paused, \(left)" }
+            if playback.isStaying { return "Waiting \(RouteText.time(playback.waiting)), \(left)" }
+            if playback.waiting > 0 { return "Red light, \(left)" }
+            return left == "no end" ? "Goes on without end" : left
+        }
         if planner.start == nil { return "Tap the map to set the start" }
-        guard let route = planner.route else { return "Tap the map to add points" }
-        return RouteText.describe(route.length, speed: planner.speed)
+        guard let trip = planner.trip else { return "Tap the map to add points" }
+        return trip.extent.map(RouteText.describe) ?? "Goes on without end"
     }
 
     // MARK: Actions
@@ -94,9 +116,12 @@ struct RouteCard: View {
                     startTitle, systemImage: "play.fill",
                     activity: isPreparing ? "Preparing" : simulator.activity
                 ) { await play() }
-                .disabled(planner.route == nil && !isPreparing)
+                .disabled(planner.trip == nil && !isPreparing)
             }
             if isActive {
+                if player.playback?.canMoveOn == true {
+                    ActionTile("Next", systemImage: "forward.end.fill", isMain: false) { player.moveOn() }
+                }
                 ActionTile("Stay Here", systemImage: "mappin.and.ellipse", isMain: false) {
                     player.stay()
                     await updateOrigin()
@@ -105,27 +130,40 @@ struct RouteCard: View {
                     player.reset()
                     await simulator.stop()
                 }
+            } else if player.playback != nil {
+                ActionTile("Start Over", systemImage: "arrow.counterclockwise", isMain: false) {
+                    player.reset()
+                    await play()
+                }
             }
         }
+    }
+
+    private var startTitle: String {
+        guard let playback = player.playback else { return "Start" }
+        if player.state == .paused || playback.hasMore { return "Continue" }
+        return playback.part.route.isLoop ? "Start Again" : "Go Back"
     }
 
     private func play() async {
-        if player.playback?.route != planner.route {
-            isPreparing = true
-            defer { isPreparing = false }
-            guard await updateOrigin() else {
-                simulator.problem = .unknownLocation
-                return
-            }
-            // The way from a new origin takes a moment to find.
-            while planner.isSearching { try? await Task.sleep(for: .milliseconds(100)) }
-        }
-        guard let route = planner.route else { return }
-        await player.play(
-            route, wayBack: planner.wayBack, speed: planner.speed, repeats: planner.repeats)
+        if let trip = await preparedTrip() { await player.play(trip) }
     }
 
-    /// Lets the route begin at the current location if it changed in the meantime. Returns
+    /// Waits until the way is found, from the current location if the trip begins there.
+    private func preparedTrip() async -> Trip? {
+        isPreparing = true
+        defer { isPreparing = false }
+        if player.playback == nil {
+            guard await updateOrigin() else {
+                simulator.problem = .unknownLocation
+                return nil
+            }
+        }
+        while planner.isSearching { try? await Task.sleep(for: .milliseconds(100)) }
+        return planner.trip
+    }
+
+    /// Lets the trip begin at the current location if it changed in the meantime. Returns
     /// false if that location is unknown.
     @discardableResult
     private func updateOrigin() async -> Bool {
@@ -136,6 +174,100 @@ struct RouteCard: View {
         guard let here else { return false }
         if here.distance(to: start) > 50 { planner.setOrigin(here) }
         return true
+    }
+
+    // MARK: Parts
+
+    @ViewBuilder private var parts: some View {
+        if planner.canAddPart || planner.parts.count > 1 {
+            VStack(spacing: 0) {
+                if planner.parts.count > 1 {
+                    ForEach(Array(planner.parts.enumerated()), id: \.element.id) { index, part in
+                        PartRow(
+                            number: index + 1, part: part, isSelected: part.id == planner.selected.id,
+                            isCurrent: part.id == player.part
+                        ) { planner.selection = part.id }
+                        Divider().padding(.leading, 56)
+                    }
+                }
+                AddPartRow { planner.addPart() }
+                    .disabled(!planner.canAddPart || (player.state == .playing && !planner.isEditing))
+            }
+            .background(.fill.quaternary, in: .rect(cornerRadius: 20))
+            .clipShape(.rect(cornerRadius: 20))
+        }
+    }
+
+    // MARK: Speed
+
+    private var speeds: some View {
+        HStack(spacing: 8) {
+            ForEach(Travel.allCases, id: \.self) { travel in
+                SpeedTile(
+                    symbol: travel.symbol, text: RouteText.speed(travel.kilometersPerHour),
+                    isSelected: planner.customSpeed == nil && planner.selected.travel == travel
+                ) { planner.choose(travel) }
+                .accessibilityLabel(travel.rawValue.capitalized)
+            }
+            SpeedTile(
+                symbol: "speedometer", text: planner.customSpeed.map(RouteText.speed) ?? "Custom",
+                isSelected: planner.customSpeed != nil
+            ) { type(.speed) }
+            .accessibilityLabel("Custom Speed")
+        }
+    }
+
+    private func type(_ typing: Typing) {
+        text = ""
+        self.typing = typing
+    }
+
+    private func set(_ typing: Typing) {
+        guard let number = Double(text.replacing(",", with: ".")), number > 0 else { return }
+        switch typing {
+        case .speed:
+            let limits = Travel.customSpeeds
+            planner.customSpeed = min(max(number, limits.lowerBound), limits.upperBound)
+        case .stay:
+            planner.stay = min(number, 24 * 60) * 60
+        }
+    }
+
+    // MARK: Options
+
+    private var partOptions: some View {
+        VStack(spacing: 0) {
+            RepeatRow(
+                rounds: $planner.rounds, isLoop: planner.selected.isClosed,
+                round: isActive && planner.selected.id == player.part ? player.playback?.round : nil)
+            Divider()
+            StayRow(stay: $planner.stay) { type(.stay) }
+            Divider()
+            Toggle("Follow Roads", isOn: $planner.followsRoads)
+                .padding(.vertical, 12)
+                .disabled(planner.isSelectionStarted)
+        }
+        .padding(.horizontal, 16)
+        .background(.fill.quaternary, in: .rect(cornerRadius: 20))
+    }
+
+    private var tripOptions: some View {
+        VStack(spacing: 0) {
+            Toggle(isOn: hasOrigin) {
+                Text("From My Location")
+                Text(planner.hasOrigin ? "Travels to the first point" : "Jumps to the first point")
+            }
+            .padding(.vertical, 10)
+            .disabled(player.playback != nil || isPreparing)
+            Divider()
+            Toggle(isOn: $planner.stopsAtLights) {
+                Text("Random Red Lights")
+                Text("Waits up to 40 seconds at some of the turns")
+            }
+            .padding(.vertical, 10)
+        }
+        .padding(.horizontal, 16)
+        .background(.fill.quaternary, in: .rect(cornerRadius: 20))
     }
 
     private var hasOrigin: Binding<Bool> {
@@ -155,157 +287,35 @@ struct RouteCard: View {
         }
     }
 
-    private var startTitle: String {
-        if player.state == .paused { return "Continue" }
-        guard let playback = player.playback, playback.route == planner.route else { return "Start" }
-        return playback.route.isLoop ? "Start Again" : "Go Back"
-    }
-
-    // MARK: Speed
-
-    private var speeds: some View {
-        HStack(spacing: 8) {
-            ForEach(Travel.allCases, id: \.self) { travel in
-                SpeedTile(
-                    symbol: travel.symbol, text: RouteText.speed(travel.kilometersPerHour),
-                    isSelected: planner.customSpeed == nil && planner.travel == travel
-                ) {
-                    // On the way, only the speed changes.
-                    planner.choose(travel, keepsRoute: isActive)
-                }
-                .accessibilityLabel(travel.rawValue.capitalized)
-            }
-            SpeedTile(
-                symbol: "speedometer", text: planner.customSpeed.map(RouteText.speed) ?? "Custom",
-                isSelected: planner.customSpeed != nil
-            ) {
-                speedText = ""
-                isTypingSpeed = true
-            }
-            .accessibilityLabel("Custom Speed")
-        }
-    }
-
-    private func setSpeed() {
-        guard let speed = Double(speedText.replacing(",", with: ".")), speed > 0 else { return }
-        let limits = Travel.customSpeeds
-        planner.customSpeed = min(max(speed, limits.lowerBound), limits.upperBound)
-    }
-
-    // MARK: Options
-
-    private var options: some View {
-        VStack(spacing: 0) {
-            Toggle(isOn: hasOrigin) {
-                Text("From My Location")
-                Text(planner.hasOrigin ? "Travels to the first point" : "Jumps to the first point")
-            }
-            .padding(.vertical, 10)
-            .disabled(isActive || isPreparing)
-            Divider()
-            Toggle("Follow Roads", isOn: $planner.followsRoads)
-                .padding(.vertical, 12)
-                .disabled(isActive)
-            Divider()
-            Toggle(isOn: $planner.repeats) {
-                Text("Repeat")
-                Text(planner.route?.isLoop == true ? "Goes round the loop" : "Goes there and back")
-            }
-            .padding(.vertical, 10)
-        }
-        .padding(.horizontal, 16)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 20))
-    }
+    // MARK: Hints
 
     private var hints: some View {
         VStack(alignment: .leading, spacing: 10) {
             if planner.hasMissingRoad {
-                Hint("No road was found for a part of the route. It's a straight line there.",
+                Hint("No road was found for a piece of the route. It's a straight line there.",
                      systemImage: "exclamationmark.triangle")
             }
+            if planner.hasEndlessPart {
+                Hint("A part repeats without end. The part after it begins when you press Next.",
+                     systemImage: "forward.end.fill")
+            }
             if isActive {
+                Hint(
+                    player.state == .paused || planner.isEditing
+                        ? "Tap the map to add points at the end, and undo to remove them. To end the "
+                            + "route sooner, remove what comes later and tap the line ahead of you."
+                        : "To change what lies ahead, press the pencil on the map or Pause.",
+                    systemImage: "pencil")
                 Hint("Stay Here ends the route and keeps the location. Stop brings the real location back.",
                      systemImage: "mappin.and.ellipse")
                 Hint("The text about automation stays while the route is moving. Holding both volume "
                         + "buttons hides it and pauses the route.", systemImage: "eye.slash")
                 Hint("Keep PearPort open in the background. Swiping it away brings the real location back.",
                      systemImage: "rectangle.stack")
-            } else if planner.route?.isLoop == false {
-                Hint("For a loop, tap one of the earlier points. With Repeat, it goes round from there "
-                        + "without end.", systemImage: "arrow.triangle.2.circlepath")
+            } else if planner.canAddPart {
+                Hint("For a loop, tap one of the earlier points. The next tap goes on from there as a "
+                        + "new part.", systemImage: "arrow.triangle.2.circlepath")
             }
         }
-    }
-}
-
-private struct SpeedTile: View {
-    let symbol: String
-    let text: String
-    let isSelected: Bool
-    let select: () -> Void
-
-    var body: some View {
-        Button(action: select) {
-            VStack(spacing: 3) {
-                Image(systemName: symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(height: 20)
-                Text(text)
-                    .font(.caption2.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .background(
-                isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.quaternary),
-                in: .rect(cornerRadius: 16))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-/// Lengths, times and speeds the way they are shown everywhere.
-enum RouteText {
-    static func distance(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
-    }
-
-    static func speed(_ kilometersPerHour: Double) -> String {
-        "\(kilometersPerHour.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))) km/h"
-    }
-
-    /// The length, and how long it takes at this speed.
-    static func describe(_ meters: Double, speed: Double) -> String {
-        let seconds = Duration.seconds((meters / max(speed, 0.1)).rounded())
-        let units: Set<Duration.UnitsFormatStyle.Unit> =
-            seconds < .seconds(60) ? [.seconds] : [.days, .hours, .minutes]
-        let time = seconds.formatted(.units(allowed: units, width: .abbreviated))
-        return "\(distance(meters)), \(time)"
-    }
-}
-
-extension Travel {
-    var symbol: String {
-        switch self {
-        case .walk: "figure.walk"
-        case .run: "figure.run"
-        case .ride: "bicycle"
-        case .drive: "car.fill"
-        }
-    }
-}
-
-/// The route as a file for PearPort on the desktop, and for other map apps.
-private struct RouteFile: Transferable {
-    let route: Route
-
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .geoJSON) { try GeoJSON.data(for: $0.route.points) }
-            .suggestedFileName("Route.geojson")
     }
 }

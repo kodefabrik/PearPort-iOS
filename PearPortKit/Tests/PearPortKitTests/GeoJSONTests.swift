@@ -57,8 +57,11 @@ struct GeoJSONTests {
 
     @Test func readsWhatItWrites() throws {
         let points = [Coordinate(latitude: 48.8584, longitude: 2.2945), Coordinate(latitude: -33.86, longitude: 151.21)]
-        let data = try GeoJSON.data(for: points)
+        let data = try GeoJSON.data(for: [points])
         #expect(try GeoJSON.points(from: data) == points)
+        // The parts of a trip come back as one line.
+        let further = [points[1], Coordinate(latitude: 0, longitude: 10)]
+        #expect(try GeoJSON.points(from: GeoJSON.data(for: [points, further])) == points + further)
         // The desktop version needs these parts.
         let text = String(decoding: data, as: UTF8.self)
         for part in ["FeatureCollection", "Feature", "LineString", "properties"] { #expect(text.contains(part)) }

@@ -41,11 +41,12 @@ struct ContentView: View {
     private func connect() {
         map.coveredFraction = SheetPosition.middle
         map.pinMoved = { old, new in Task { await simulator.follow(from: old, to: new) } }
-        map.tapped = { planner.add($0) }
+        map.tapped = { planner.add($0, tolerance: $1) }
+        planner.playback = { player.playback }
     }
 }
 
-/// Passes changes of the route on to the map and to the player.
+/// Passes changes of the trip on to the map and to the player.
 private struct RouteChanges: ViewModifier {
     let map: MapController
     let simulator: Simulator
@@ -55,28 +56,20 @@ private struct RouteChanges: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: planner.isOpen) { map.hasRoute = planner.isOpen }
-            .onChange(of: planner.isOpen && player.state == .idle) { _, isDrawing in
+            .onChange(of: planner.isOpen && (player.state != .playing || planner.isEditing)) { _, isDrawing in
                 map.isDrawing = isDrawing
             }
-            .onChange(of: planner.start, draw)
-            .onChange(of: planner.legs, draw)
-            .onChange(of: planner.speed) { updatePlayer() }
-            .onChange(of: planner.repeats) { updatePlayer() }
-            .onChange(of: planner.wayBack) { updatePlayer() }
+            .onChange(of: planner.drawing) { map.draw(planner.drawing) }
+            .onChange(of: planner.trip) { player.update(planner.trip) }
+            .onChange(of: player.part) { planner.follow(player.part) }
+            .onChange(of: player.state) { planner.isEditing = false }
             .onChange(of: simulator.place == nil) { _, isGone in
                 guard isGone else { return }
                 player.reset()
                 map.forgetReportedLocation()
             }
-            .sensoryFeedback(.selection, trigger: planner.legs.count)
-    }
-
-    private func draw() {
-        map.draw(planner.legs, from: planner.start, loopLeg: planner.loopLeg)
-    }
-
-    private func updatePlayer() {
-        player.change(wayBack: planner.wayBack, speed: planner.speed, repeats: planner.repeats)
+            .sensoryFeedback(.selection, trigger: planner.stops)
+            .sensoryFeedback(.error, trigger: planner.refusals)
     }
 }
 

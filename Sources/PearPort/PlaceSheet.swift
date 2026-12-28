@@ -136,7 +136,7 @@ struct PlaceSheet: View {
     private func open(_ file: Result<URL, any Error>) {
         do {
             try planner.open(file.get())
-            map.fit(planner.route?.points ?? [])
+            map.fit(planner.drawing.lines.flatMap(\.path))
         } catch {
             simulator.problem = .init(
                 title: "Couldn't Open This File", message: error.localizedDescription)

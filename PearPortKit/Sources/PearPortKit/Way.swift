@@ -1,0 +1,124 @@
+/// The line between two points of a route, for example along a street.
+public struct Way: Equatable, Sendable {
+    public let path: [Coordinate]
+    /// The points on the line where someone turns into another street.
+    public let turns: [Int]
+    /// The turns that can have a traffic light.
+    public let lights: [Int]
+    /// How far each point is from the start, in meters.
+    private let distances: [Double]
+
+    /// The path needs at least one point.
+    public init(path: [Coordinate], turns: [Int] = [], lights: [Int] = []) {
+        self.path = path
+        self.turns = turns
+        self.lights = lights
+        distances = zip(path, path.dropFirst()).reduce(into: [0.0]) { distances, side in
+            distances.append(distances.last! + side.0.distance(to: side.1))
+        }
+    }
+
+    public var length: Double { distances.last! }
+
+    /// The same line in the other direction.
+    public var reversed: Way {
+        let last = path.count - 1
+        return Way(
+            path: path.reversed(), turns: turns.reversed().map { last - $0 },
+            lights: lights.reversed().map { last - $0 })
+    }
+
+    public static func + (a: Way, b: Way) -> Way {
+        Way(
+            path: a.path + b.path, turns: a.turns + b.turns.map { $0 + a.path.count },
+            lights: a.lights + b.lights.map { $0 + a.path.count })
+    }
+
+    /// Divides the line at some meters from the start.
+    public func split(at distance: Double) -> (before: Way, after: Way) {
+        let next = distances.firstIndex { $0 >= distance } ?? path.count - 1
+        let point = point(at: distance)
+        return (
+            Way(path: path[..<next] + [point], turns: turns.filter { $0 < next }, lights: lights.filter { $0 < next }),
+            // The point itself comes first.
+            Way(path: [point] + path[next...], turns: turns.filter { $0 >= next }.map { $0 - next + 1 },
+                lights: lights.filter { $0 >= next }.map { $0 - next + 1 }))
+    }
+
+    private func point(at distance: Double) -> Coordinate {
+        guard let next = distances.firstIndex(where: { $0 >= distance }) else { return path.last! }
+        guard next > 0 else { return path[0] }
+        let fraction = (distance - distances[next - 1]) / (distances[next] - distances[next - 1])
+        return path[next - 1].point(at: fraction, to: path[next])
+    }
+
+    // MARK: Changing the direction on the way
+
+    /// The first place that can still be chosen as the end by someone who is on the line.
+    /// Reacting to it takes a moment.
+    public static func soon(after distance: Double, speed: Double) -> Double {
+        distance + max(speed * 3, 3)
+    }
+
+    /// Where someone who is on the line can turn to go somewhere else. Returns nil if they
+    /// are almost at the end.
+    ///
+    /// A car can't turn on the spot. It keeps going to the next turn, or some way along the
+    /// street if that is far.
+    public func turningPlace(after distance: Double, speed: Double, keepsForward: Bool) -> Double? {
+        let soon = Self.soon(after: distance, speed: speed)
+        let turn = turns.map { distances[$0] }.first { $0 >= soon }
+        let place = if !keepsForward { soon }
+            else if let turn, turn <= distance + 500 { turn }
+            else { max(soon, distance + 150) }
+        return place < length ? place : nil
+    }
+
+    /// The meters to the first turn, not counting one at the start.
+    public var firstTurn: Double? { turns.map { distances[$0] }.first { $0 > 1 } }
+
+    /// The place on the line that is nearest to a point, not counting what was passed.
+    public func nearest(to point: Coordinate, after passed: Double) -> (distance: Double, gap: Double)? {
+        // Flat enough for the few kilometers that matter here.
+        let scale = Coordinate(latitude: point.latitude, longitude: 0)
+            .distance(to: Coordinate(latitude: point.latitude, longitude: 1))
+        let height = Coordinate(latitude: 0, longitude: 0).distance(to: Coordinate(latitude: 1, longitude: 0))
+        func flat(_ other: Coordinate) -> (x: Double, y: Double) {
+            ((other.longitude - point.longitude) * scale, (other.latitude - point.latitude) * height)
+        }
+        var best: (distance: Double, gap: Double)?
+        for index in path.indices.dropLast() where distances[index + 1] >= passed {
+            let side = distances[index + 1] - distances[index]
+            guard side > 0 else { continue }
+            let (from, to) = (flat(path[index]), flat(path[index + 1]))
+            let (x, y) = (to.x - from.x, to.y - from.y)
+            let nearest = -(from.x * x + from.y * y) / max(x * x + y * y, .leastNormalMagnitude)
+            let fraction = min(max(nearest, (passed - distances[index]) / side, 0), 1)
+            let gap = ((from.x + x * fraction) * (from.x + x * fraction)
+                + (from.y + y * fraction) * (from.y + y * fraction)).squareRoot()
+            if gap < best?.gap ?? .infinity { best = (distances[index] + side * fraction, gap) }
+        }
+        return best
+    }
+
+    /// Whether going on along this way means turning round on the spot first.
+    public func turnsBack(after other: Way) -> Bool {
+        guard length > 0, other.length > 0 else { return false }
+        // Over a few meters, because streets are drawn with small corners.
+        let before = other.point(at: max(other.length - 25, 0)).course(to: other.path.last!)
+        let after = path[0].course(to: point(at: min(25, length)))
+        let angle = abs(before - after)
+        return min(angle, 360 - angle) > 135
+    }
+}
+
+extension Route {
+    /// Joins several ways. The end is connected to the point `loop` of the way with that
+    /// index, if there is one.
+    public init?(along ways: [Way], loop: (way: Int, point: Int)? = nil) {
+        let all = ways.reduce(nil) { (sum: Way?, way) in sum.map { $0 + way } ?? way }
+        guard let all else { return nil }
+        let loopPoint = loop.map { loop in ways[..<loop.way].reduce(loop.point) { $0 + $1.path.count } }
+        self.init(all.path, loop: loopPoint, junctions: all.lights)
+    }
+}

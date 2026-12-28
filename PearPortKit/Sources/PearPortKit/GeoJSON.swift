@@ -46,12 +46,13 @@ public enum GeoJSON {
         return coordinate.isValid ? coordinate : nil
     }
 
-    public static func data(for points: [Coordinate]) throws -> Data {
+    /// Writes one line for every part of a trip.
+    public static func data(for lines: [[Coordinate]]) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(File(features: [
-            .init(geometry: .init(coordinates: points.map { [$0.longitude, $0.latitude] }))
-        ]))
+        return try encoder.encode(File(features: lines.map { line in
+            .init(geometry: .init(coordinates: line.map { [$0.longitude, $0.latitude] }))
+        }))
     }
 
     private struct File: Encodable {

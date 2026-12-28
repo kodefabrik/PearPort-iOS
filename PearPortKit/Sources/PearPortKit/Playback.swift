@@ -1,76 +1,190 @@
-/// Moves along a route. It doesn't know about time itself, but is told how much passed.
+/// Moves along a trip. It doesn't know about time itself, but is told how much passed.
 public struct Playback: Equatable, Sendable {
-    public let route: Route
-    /// The way back to the start. With a car, that isn't always the same line, because of
-    /// one-way streets. A change counts from the next time it turns.
-    public var wayBack: Route
-    /// In meters per second. Can change on the way.
-    public var speed: Double
-    /// Goes round a loop again, or there and back on any other route.
-    public var repeats: Bool
+    public private(set) var trip: Trip
+    /// The part it is on.
+    public private(set) var index = 0
     public private(set) var isFinished = false
+    /// The seconds until it goes on, at a red light or at the end of a part.
+    public private(set) var waiting = 0.0
+    /// Whether it has reached the end of a part, where it waits as long as it was told to.
+    public private(set) var isStaying = false
+    /// Whether the next part begins after this round, however many are left.
+    public private(set) var movesOn = false
 
     /// The line it is on: the route or the way back.
-    private var current: Route
+    private var line: Route
+    /// How often it moved along a line of this part, with this time.
+    private var pass = 1
     private var isGoingBack = false
     private var distance = 0.0
+    private var redLights: [RedLight] = []
+    private var dice: Dice
 
-    public init(route: Route, wayBack: Route? = nil, speed: Double, repeats: Bool) {
-        self.route = route
-        self.wayBack = wayBack ?? route.reversed
-        self.speed = speed
-        self.repeats = repeats
-        current = route
+    /// Returns nil for a trip without parts.
+    public init?(_ trip: Trip, seed: UInt64 = .random(in: 0 ... .max)) {
+        guard let first = trip.parts.first else { return nil }
+        self.trip = trip
+        line = first.route
+        dice = Dice(state: seed)
+        chooseLights()
     }
 
-    public var position: Route.Position { current.position(at: distance) }
+    public var part: Trip.Part { trip.parts[index] }
+    public var hasNext: Bool { index + 1 < trip.parts.count }
+    public var position: Route.Position { line.position(at: distance) }
+    /// In meters per second, and zero while it waits.
+    public var speed: Double { waiting > 0 ? 0 : part.speed }
+    /// The time round a loop, or the time to the end of any other route.
+    public var round: Int { part.route.isLoop ? pass : (pass + 1) / 2 }
+    /// Whether something was added after the end.
+    public var hasMore: Bool { hasNext || (followed ?? .infinity) < line.length }
+    /// How far this part was followed. The rest can still change. Nil if it was followed
+    /// to its end before, so that all of it has to stay.
+    public var followed: Double? { pass == 1 && !isGoingBack ? distance : nil }
+    /// Whether there is something to skip before the next part.
+    public var canMoveOn: Bool {
+        hasNext && (isStaying ? waiting > 0 : !movesOn && part.passes.map { pass < $0 } ?? true)
+    }
 
-    /// The meters to the end, or until it turns or goes round again.
-    public var remaining: Double { current.length - distance }
+    /// What is left of the trip. Nil if it has no end.
+    public var remaining: Extent? {
+        guard let passes = movesOn ? pass : part.passes,
+            let later = trip.extent(of: trip.parts.dropFirst(index + 1))
+        else { return nil }
+        var left = max(passes - pass, 0)
+        if left == 0, isGoingBack, hasNext { left = 1 }
+        let stay = isStaying ? waiting : waiting + part.stay
+        return trip.extent(of: line, from: distance, speed: part.speed) + Extent(seconds: stay)
+            + trip.extent(of: part, passes: left, startsBack: !isGoingBack) + later
+    }
 
-    public var progress: Double { distance / current.length }
+    /// Of the trip, or of this round if the trip has no end.
+    public var progress: Double {
+        guard let total = trip.extent, let remaining else { return distance / line.length }
+        return min(max(1 - remaining.meters / total.meters, 0), 1)
+    }
 
-    public mutating func advance(by seconds: Double) {
-        guard !isFinished else { return }
-        var way = max(speed * seconds, 0)
-        guard way >= remaining else {
-            distance += way
+    // MARK: Changes on the way
+
+    /// Takes over a changed trip. What was followed already stays, so that nobody jumps.
+    public mutating func update(_ new: Trip) {
+        if !new.stopsAtLights, !isStaying { waiting = 0 }
+        guard let index = new.parts.firstIndex(where: { $0.id == part.id }) else {
+            (trip.stopsAtLights, trip.isGrowing) = (new.stopsAtLights, new.isGrowing)
             return
         }
-        guard repeats else {
-            distance = current.length
-            isFinished = true
-            return
-        }
-        // What is left after the end. A very short route can be passed several times.
-        way -= remaining
-        if let start = route.loopStart {
-            distance = start + way.truncatingRemainder(dividingBy: route.length - start)
+        let old = part.route
+        if isStaying { waiting = max(waiting + new.parts[index].stay - part.stay, 0) }
+        trip = new
+        self.index = index
+        guard part.route != old else { return }
+        if let followed, part.route.begins(like: old, for: followed) {
+            // The lights ahead stay as they are.
+            let crossings = part.route.crossings
+            let kept = redLights.filter { crossings.contains($0.distance) }
+            let added = RedLight.some(of: crossings.filter { !old.crossings.contains($0) }, using: &dice)
+            redLights = (kept + added).sorted { $0.distance < $1.distance }
+            line = part.route
+            // The end is somewhere else now.
+            if followed < line.length { isStaying = false }
         } else {
-            turn()
-            way = way.truncatingRemainder(dividingBy: route.length + wayBack.length)
-            while way >= current.length {
-                way -= current.length
-                turn()
-            }
-            distance = way
+            trip.parts[index].route = old
         }
     }
 
-    /// Goes on after the end: round a loop again, or back on any other route.
-    public mutating func restart() {
+    /// Goes on with the next part after this round, or without waiting any longer.
+    public mutating func moveOn() {
+        if isStaying { waiting = 0 } else { movesOn = hasNext }
+    }
+
+    /// Goes on after the end: with a part that was added, round a loop again, or back on
+    /// any other route.
+    public mutating func goOn() {
         guard isFinished else { return }
         isFinished = false
-        if let start = route.loopStart {
-            distance = start
+        if let followed, followed < line.length {
+            // This part became longer.
+            return
+        } else if hasNext {
+            enter(index + 1)
+        } else if part.route.isLoop {
+            pass = 1
+            startPass()
+            distance = part.route.loopStart ?? 0
         } else {
-            turn()
-            distance = 0
+            pass = part.passes ?? 1
+            isGoingBack.toggle()
+            startPass()
         }
     }
 
-    private mutating func turn() {
-        isGoingBack.toggle()
-        current = isGoingBack ? wayBack : route
+    // MARK: Moving
+
+    public mutating func advance(by seconds: Double) {
+        var seconds = max(seconds, 0)
+        // A very short route can be passed many times in one step, but not without end.
+        for _ in 0..<1000 {
+            guard seconds > 0, !isFinished else { return }
+            if waiting > 0 {
+                let pause = min(waiting, seconds)
+                waiting -= pause
+                seconds -= pause
+                continue
+            }
+            let light = trip.stopsAtLights ? redLights.first { $0.distance > distance } : nil
+            let target = light?.distance ?? line.length
+            let time = (target - distance) / part.speed
+            guard time <= seconds else {
+                distance += part.speed * seconds
+                return
+            }
+            seconds -= time
+            distance = target
+            if let light {
+                waiting = light.seconds
+            } else if trip.isGrowing, !hasNext {
+                // Waits here for what is being searched.
+                return
+            } else {
+                endPass()
+            }
+        }
+    }
+
+    private mutating func endPass() {
+        let isDone = movesOn || part.passes.map { pass >= $0 } ?? false
+        // The next part begins at the end of this one, not at its start.
+        if !isDone || (isGoingBack && hasNext) {
+            pass += 1
+            if !part.route.isLoop { isGoingBack.toggle() }
+            startPass()
+        } else if !isStaying, part.stay > 0 {
+            isStaying = true
+            waiting = part.stay
+        } else if hasNext {
+            enter(index + 1)
+        } else {
+            isFinished = true
+        }
+    }
+
+    private mutating func enter(_ index: Int) {
+        self.index = index
+        pass = 1
+        isGoingBack = false
+        movesOn = false
+        startPass()
+    }
+
+    private mutating func startPass() {
+        isStaying = false
+        line = isGoingBack ? part.wayBack : part.route
+        // The way to a loop is only taken once.
+        distance = pass > 1 ? part.route.loopStart ?? 0 : 0
+        chooseLights()
+    }
+
+    private mutating func chooseLights() {
+        redLights = RedLight.some(of: line.crossings, using: &dice)
     }
 }
