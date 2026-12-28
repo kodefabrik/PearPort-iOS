@@ -1,5 +1,7 @@
 version: 1
 bundleID: io.github.kodefabrik.pearport
 infoPath: Info.plist
+# Drawn by Icon/make-icon.py.
+iconPath: Icon/AppIcon.png
 # No editor on this machine uses xtool's language server file.
 skipLSP: true
