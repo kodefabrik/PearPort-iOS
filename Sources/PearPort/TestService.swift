@@ -42,6 +42,15 @@ actor TestService {
         }
     }
 
+    /// Moves a location that is set. Unlike `set`, it never switches automation on, so
+    /// that holding the volume buttons ends a movement instead of being undone at once.
+    func move(to location: CLLocation) async throws {
+        guard let session else {
+            throw Failure("Test service: not connected.", reason: .connectionLost)
+        }
+        try await send(location, to: session)
+    }
+
     /// Ends the connection. The service then clears the location and switches UI
     /// automation off again.
     func close() {
@@ -153,9 +162,10 @@ actor TestService {
         // The range Apple reserves for XPC connections.
         let isLost = error.domain == NSCocoaErrorDomain && (4096...4224).contains(error.code)
         let isPasscode = error.domain == LAErrorDomain
+        let isOff = error.domain == "XCTDaemonErrorDomain" && error.code == 41
         return Failure(
             "\(step): \(error.localizedDescription) (\(error.domain) \(error.code))",
-            reason: isLost ? .connectionLost : isPasscode ? .notAllowed : .other)
+            reason: isLost ? .connectionLost : isPasscode ? .notAllowed : isOff ? .automationOff : .other)
     }
 }
 

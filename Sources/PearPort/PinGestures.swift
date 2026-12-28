@@ -11,6 +11,10 @@ final class PinGestures: NSObject {
     /// Called at the end, also for a pin that was only just dropped.
     var released: (_ isNewPin: Bool) -> Void = { _ in }
 
+    var isEnabled = true {
+        didSet { [drop, pickUp].forEach { $0.isEnabled = isEnabled } }
+    }
+
     private struct Drag {
         var finger: CGPoint
         let tip: CGPoint

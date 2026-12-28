@@ -1,5 +1,6 @@
 import CoreLocation
 import Observation
+import PearPortKit
 
 /// Keeps this iPhone at another location, also while other apps are in front.
 @MainActor @Observable
@@ -24,7 +25,11 @@ final class Simulator: NSObject {
     /// What the service has accepted.
     @ObservationIgnored private var confirmed: Place?
     @ObservationIgnored private var isChanging = false
+    /// Where the iPhone should report to be now. Differs from the place on a route.
+    @ObservationIgnored private var target: CLLocation?
     @ObservationIgnored private var hasArrived = false
+    /// Reports in a row that are somewhere else.
+    @ObservationIgnored private var strays = 0
 
     override init() {
         super.init()
@@ -35,11 +40,13 @@ final class Simulator: NSObject {
         locationManager.requestWhenInUseAuthorization()
     }
 
-    func teleport(to place: Place) async {
-        guard activity == nil else { return }
+    /// Returns whether it worked. Also switches automation on again if it is off.
+    @discardableResult
+    func teleport(to place: Place) async -> Bool {
+        guard activity == nil else { return false }
         activity = "Teleporting"
-        await change(to: place)
-        activity = nil
+        defer { activity = nil }
+        return await change(to: place)
     }
 
     /// Follows a pin that was dragged away from the place that is set. The screen changes
@@ -47,13 +54,13 @@ final class Simulator: NSObject {
     func follow(from old: Place, to new: Place) async {
         guard activity == nil, old.isSamePoint(as: place) else { return }
         place = new
-        await change(to: new)
+        _ = await change(to: new)
     }
 
-    private func change(to place: Place) async {
+    private func change(to place: Place) async -> Bool {
         wanted = place
         // The change that is running continues with the new place.
-        guard !isChanging else { return }
+        guard !isChanging else { return false }
         isChanging = true
         let error = await catchUp()
         isChanging = false
@@ -61,7 +68,7 @@ final class Simulator: NSObject {
         guard let wanted else {
             // Stopped in the meantime.
             await close()
-            return
+            return false
         }
         if let error {
             self.place = confirmed
@@ -69,15 +76,20 @@ final class Simulator: NSObject {
         } else if !wanted.isSamePoint(as: self.place) {
             self.place = wanted
         }
-        if confirmed != nil {
+        if let confirmed {
+            target = CLLocation(latitude: confirmed.latitude, longitude: confirmed.longitude)
             hasArrived = false
+            strays = 0
             stayAwake()
         }
+        return error == nil
     }
 
-    /// Sets the latest choice, until there is no newer one.
+    /// Sets the latest choice at least once, and again while there is a newer one.
     private func catchUp() async -> (any Error)? {
-        while let next = wanted, !next.isSamePoint(as: confirmed) {
+        var isFirst = true
+        while let next = wanted, isFirst || !next.isSamePoint(as: confirmed) {
+            isFirst = false
             do {
                 try await service.set(CLLocation(latitude: next.latitude, longitude: next.longitude))
                 confirmed = next
@@ -88,6 +100,31 @@ final class Simulator: NSObject {
             }
         }
         return nil
+    }
+
+    /// Takes one step on a route. The place stays the same, so that the screen has
+    /// nothing to do for it. Returns false if no location is set any more.
+    func step(to position: Route.Position, speed: Double) async throws -> Bool {
+        guard place != nil, !isChanging else { return false }
+        // With the direction and speed, other apps show the movement properly.
+        let location = CLLocation(
+            coordinate: position.coordinate.onMap, altitude: 0,
+            horizontalAccuracy: 5, verticalAccuracy: -1,
+            course: position.course, speed: speed, timestamp: .now)
+        target = location
+        try await service.move(to: location)
+        return true
+    }
+
+    /// Names the point where a route ended or was paused.
+    func arrive(at position: Route.Position) {
+        guard place != nil, !isChanging else { return }
+        let here = Place(position.coordinate.onMap)
+        (place, confirmed, wanted) = (here, here, here)
+        Task {
+            let found = await here.lookedUp()
+            update(found)
+        }
     }
 
     /// Takes over the name of the place, which can be found after teleporting.
@@ -125,7 +162,7 @@ final class Simulator: NSObject {
         if let wanted { await teleport(to: wanted) }
     }
 
-    private func show(_ error: any Error) {
+    func show(_ error: any Error) {
         let details = error.localizedDescription
         switch (error as? Failure)?.reason {
         case .imageMissing:
@@ -144,6 +181,11 @@ final class Simulator: NSObject {
             confirmed = nil
             place = nil
             problem = Problem(title: "Connection Lost", message: "Try again.\n\n\(details)")
+        case .automationOff:
+            problem = Problem(
+                title: "Route Paused",
+                message: "The location stays where it is. To go on, press Continue. The text about "
+                    + "automation then comes back, because every step needs it.")
         case .other, nil:
             problem = Problem(title: "Couldn't Change the Location", message: details)
         }
@@ -164,12 +206,18 @@ final class Simulator: NSObject {
 
 extension Simulator: @MainActor CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let place, !isChanging, let reported = locations.last else { return }
-        let target = CLLocation(latitude: place.latitude, longitude: place.longitude)
-        // The change takes a moment, so the old location doesn't count at first.
-        if reported.distance(from: target) < 1000 {
+        guard place != nil, !isChanging, let target, let reported = locations.last else { return }
+        // At high speeds, the report can be a few seconds behind.
+        if reported.distance(from: target) < 1000 + max(target.speed, 0) * 5 {
             hasArrived = true
-        } else if hasArrived {
+            strays = 0
+            return
+        }
+        // The change takes a moment, so the old location doesn't count at first.
+        guard hasArrived else { return }
+        strays += 1
+        // A single one can slip in between two steps of a route.
+        if strays == 3 {
             Log.write("Lost: the iPhone reports another location")
             problem = Problem(
                 title: "Location Lost", message: "This iPhone reports its real location again.")

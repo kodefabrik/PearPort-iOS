@@ -1,5 +1,6 @@
 import MapKit
 import Observation
+import PearPortKit
 
 /// The map and the place that is selected on it.
 @MainActor @Observable
@@ -43,6 +44,25 @@ final class MapController: NSObject {
     @ObservationIgnored var coveredFraction = 0.0
     /// Called after the pin was dragged, with the old and the new place.
     @ObservationIgnored var pinMoved: (Place, Place) -> Void = { _, _ in }
+    /// Called with the points that are tapped while a route is drawn.
+    @ObservationIgnored var tapped: (Coordinate) -> Void = { _ in }
+    /// While a route is drawn, a tap adds a point and there is no pin.
+    @ObservationIgnored var isDrawing = false {
+        didSet {
+            tap.isEnabled = isDrawing
+            doubleTap.isEnabled = isDrawing
+        }
+    }
+    /// While a route is open, places can't be selected.
+    @ObservationIgnored var hasRoute = false {
+        didSet {
+            gestures.isEnabled = !hasRoute
+            view.selectableMapFeatures = hasRoute ? [] : .pointsOfInterest
+        }
+    }
+    @ObservationIgnored private let tap = UITapGestureRecognizer()
+    @ObservationIgnored private let doubleTap = UITapGestureRecognizer()
+    @ObservationIgnored private var dots: [RouteDot] = []
     @ObservationIgnored private let pin = MKPointAnnotation()
     @ObservationIgnored private let gestures: PinGestures
     @ObservationIgnored private var lookup: Task<Void, Never>?
@@ -60,6 +80,16 @@ final class MapController: NSObject {
         view.layoutMargins.bottom = 90
         // Places on the map can be tapped, as in Apple Maps.
         view.selectableMapFeatures = .pointsOfInterest
+
+        // Waits for a second tap, which zooms instead.
+        doubleTap.numberOfTapsRequired = 2
+        tap.require(toFail: doubleTap)
+        tap.addTarget(self, action: #selector(addPoint))
+        for gesture in [tap, doubleTap] {
+            gesture.isEnabled = false
+            gesture.delegate = self
+            view.addGestureRecognizer(gesture)
+        }
 
         gestures.dropped = { [unowned self] in select(Place($0)) }
         gestures.dragged = { [unowned self] coordinate in
@@ -114,10 +144,14 @@ final class MapController: NSObject {
         let area = MKMapRect(
             x: corners[0].x, y: corners[0].y,
             width: corners[1].x - corners[0].x, height: corners[1].y - corners[0].y)
-        let padding = UIEdgeInsets(
-            top: view.safeAreaInsets.top, left: 0,
-            bottom: view.bounds.height * coveredFraction, right: 0)
-        view.setVisibleMapRect(area, edgePadding: padding, animated: true)
+        view.setVisibleMapRect(area, edgePadding: padding(0), animated: true)
+    }
+
+    /// Leaves out what the sheet and the status bar cover.
+    private func padding(_ margin: CGFloat) -> UIEdgeInsets {
+        UIEdgeInsets(
+            top: view.safeAreaInsets.top + margin, left: margin,
+            bottom: view.bounds.height * coveredFraction + margin, right: margin)
     }
 
     func showReportedLocation() {
@@ -134,8 +168,96 @@ final class MapController: NSObject {
     }
 }
 
+// MARK: Routes
+
+extension MapController {
+    func draw(_ legs: [RoutePlanner.Leg], from start: Coordinate?, isLoop: Bool) {
+        view.removeOverlays(view.overlays)
+        for leg in legs {
+            let line = RouteLine(coordinates: leg.path.map(\.onMap), count: leg.path.count)
+            line.isPending = leg.isSearching
+            line.isLoop = isLoop
+            view.addOverlay(line, level: .aboveRoads)
+        }
+        view.removeAnnotations(dots)
+        dots = ([start].compactMap(\.self) + legs.map(\.end)).map(RouteDot.init)
+        view.addAnnotations(dots)
+    }
+
+    /// Shows the whole route above the sheet.
+    func fit(_ points: [Coordinate]) {
+        guard let first = points.first else { return }
+        let area = points.reduce(MKMapRect.null) {
+            $0.union(MKMapRect(origin: MKMapPoint($1.onMap), size: MKMapSize()))
+        }
+        // One point, or a few very close to each other.
+        guard max(area.width, area.height) > 100 else { return show(first.onMap) }
+        view.setVisibleMapRect(area, edgePadding: padding(48), animated: true)
+    }
+
+    @objc private func addPoint(_ tap: UITapGestureRecognizer) {
+        let point = tap.location(in: view)
+        // A tap on the first point closes the route to a loop.
+        if dots.count > 2, let start = dots.first {
+            let center = view.convert(start.coordinate, toPointTo: view)
+            if hypot(center.x - point.x, center.y - point.y) < 24 {
+                return tapped(Coordinate(start.coordinate))
+            }
+        }
+        tapped(Coordinate(view.convert(point, toCoordinateFrom: view)))
+    }
+}
+
+private final class RouteLine: MKPolyline {
+    var isPending = false
+    var isLoop = false
+}
+
+private final class RouteDot: NSObject, MKAnnotation {
+    let coordinate: CLLocationCoordinate2D
+
+    init(_ point: Coordinate) { coordinate = point.onMap }
+
+    @MainActor static let image = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { context in
+        UIColor.white.setFill()
+        context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 16, height: 16))
+        UIColor.systemBlue.setFill()
+        context.cgContext.fillEllipse(in: CGRect(x: 3, y: 3, width: 10, height: 10))
+    }
+}
+
+extension MapController: UIGestureRecognizerDelegate {
+    /// The map keeps its own taps, for example to zoom.
+    func gestureRecognizer(
+        _ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+}
+
 extension MapController: MKMapViewDelegate {
+    func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
+        guard let line = overlay as? RouteLine else { return MKOverlayRenderer(overlay: overlay) }
+        let renderer = MKPolylineRenderer(polyline: line)
+        // Green shows that the route is a loop, as in the desktop version.
+        renderer.strokeColor = line.isLoop ? .systemGreen : .systemBlue
+        renderer.alpha = line.isPending ? 0.35 : 1
+        renderer.lineWidth = 6
+        renderer.lineCap = .round
+        renderer.lineJoin = .round
+        return renderer
+    }
+
     func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
+        if annotation is RouteDot {
+            let dot = mapView.dequeueReusableAnnotationView(withIdentifier: "dot")
+                ?? MKAnnotationView(annotation: annotation, reuseIdentifier: "dot")
+            dot.annotation = annotation
+            dot.image = RouteDot.image
+            dot.displayPriority = .required
+            dot.isEnabled = false
+            return dot
+        }
         guard annotation === pin else { return nil }
         let marker = mapView.dequeueReusableAnnotationView(withIdentifier: "pin") as? MKMarkerAnnotationView
             ?? MKMarkerAnnotationView(annotation: pin, reuseIdentifier: "pin")

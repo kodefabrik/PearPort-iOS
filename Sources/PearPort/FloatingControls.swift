@@ -4,6 +4,8 @@ import SwiftUI
 struct FloatingControls: View {
     @Bindable var map: MapController
     let simulator: Simulator
+    let planner: RoutePlanner
+    let player: RoutePlayer
     let position: SheetPosition
 
     var body: some View {
@@ -13,15 +15,23 @@ struct FloatingControls: View {
             // Past the middle height the sheet takes over the screen.
             let limit = height * SheetPosition.middle
             let fade = min(max((covered - limit) / 60, 0), 1)
-            // The open card of the same place has a Stop button of its own.
-            let isInCard = covered > limit * 0.7 && map.selection?.isSamePoint(as: simulator.place) == true
+            // The open card of the same place or route has a Stop button of its own.
+            let isInCard = covered > limit * 0.7
+                && (planner.isOpen
+                    ? player.state != .idle : map.selection?.isSamePoint(as: simulator.place) == true)
 
             GlassEffectContainer(spacing: 12) {
                 HStack(alignment: .bottom, spacing: 12) {
                     if let place = simulator.place, !isInCard {
-                        StatusIsland(place: place, simulator: simulator) {
-                            map.select(place)
-                            map.show(place.coordinate)
+                        Group {
+                            if player.state == .idle {
+                                StatusIsland(place: place, simulator: simulator) {
+                                    if !planner.isOpen { map.select(place) }
+                                    map.show(place.coordinate)
+                                }
+                            } else {
+                                RouteIsland(player: player, planner: planner, simulator: simulator)
+                            }
                         }
                         .transition(.blurReplace)
                     }
@@ -42,6 +52,11 @@ struct FloatingControls: View {
 
     private var mapButtons: some View {
         VStack(spacing: 0) {
+            if planner.isOpen, player.state == .idle, !planner.isEmpty {
+                Button { planner.undo() } label: { icon("arrow.uturn.backward") }
+                    .accessibilityLabel("Remove Last Point")
+            }
+
             Menu {
                 Picker("Map", selection: $map.style) {
                     ForEach(MapController.Style.allCases, id: \.self) { style in
@@ -63,6 +78,7 @@ struct FloatingControls: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)
+        .animation(.smooth(duration: 0.25), value: planner.isEmpty)
     }
 
     private func icon(_ name: String) -> some View {
@@ -102,6 +118,52 @@ private struct StatusIsland: View {
                 .tint(.red)
                 .disabled(simulator.activity != nil)
         }
+        .padding(.leading, 16)
+        .padding(.trailing, 7)
+        .glassEffect(.regular.interactive(), in: .capsule)
+    }
+}
+
+/// Shows how far it still is on a route, with the buttons to pause and end it.
+private struct RouteIsland: View {
+    let player: RoutePlayer
+    let planner: RoutePlanner
+    let simulator: Simulator
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: planner.travel.symbol)
+                .foregroundStyle(.tint)
+            Text(player.playback.map { "\(RouteText.distance($0.remaining)) left" } ?? "")
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+
+            Button {
+                if player.state == .playing {
+                    player.pause()
+                } else if let route = planner.route {
+                    Task { await player.play(route, speed: planner.speed, repeats: planner.repeats) }
+                }
+            } label: {
+                Image(systemName: player.state == .playing ? "pause.fill" : "play.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 40, height: 48)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(player.state == .playing ? "Pause" : "Continue")
+
+            Button("Stop") {
+                player.reset()
+                Task { await simulator.stop() }
+            }
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(.red)
+        }
+        .disabled(simulator.activity != nil)
         .padding(.leading, 16)
         .padding(.trailing, 7)
         .glassEffect(.regular.interactive(), in: .capsule)

@@ -7,6 +7,8 @@ struct Failure: LocalizedError {
         case imageMissing
         /// UI automation is off, because the passcode wasn't entered.
         case notAllowed
+        /// UI automation was switched off, usually with the volume buttons.
+        case automationOff
         /// The service is gone, and with it the location it simulated.
         case connectionLost
         case other

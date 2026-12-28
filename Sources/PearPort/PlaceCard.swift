@@ -7,11 +7,12 @@ struct PlaceCard: View {
     let place: Place
     let map: MapController
     let simulator: Simulator
+    let startRoute: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                action
+                actions
                 if isSet { hints }
                 details
             }
@@ -28,37 +29,13 @@ struct PlaceCard: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: 8) {
-            ShareLink(item: place.link) { roundIcon("square.and.arrow.up") }
+        CardHeader(title: place.title, subtitle: subtitle) {
+            ShareLink(item: place.link) { RoundIcon("square.and.arrow.up") }
                 .accessibilityLabel("Share")
-            VStack(spacing: 1) {
-                Text(place.title)
-                    .font(.title3.bold())
-                    .minimumScaleFactor(0.7)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .lineLimit(1)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Button { map.deselect() } label: { roundIcon("xmark") }
+        } trailing: {
+            Button { map.deselect() } label: { RoundIcon("xmark") }
                 .accessibilityLabel("Close")
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-    }
-
-    private func roundIcon(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.system(size: 19, weight: .medium))
-            .frame(width: 44, height: 44)
-            .contentShape(.circle)
-            .glassEffect(.regular.interactive(), in: .circle)
     }
 
     private var subtitle: String? {
@@ -73,54 +50,31 @@ struct PlaceCard: View {
 
     // MARK: Action
 
-    @ViewBuilder private var action: some View {
-        if isSet {
-            tile("Stop", systemImage: "stop.fill", color: .red) { await simulator.stop() }
-        } else {
-            tile("Teleport", systemImage: "location.fill", color: .accentColor) {
-                await simulator.teleport(to: place)
-            }
-        }
-    }
-
-    private func tile(
-        _ title: String, systemImage: String, color: Color, action: @escaping () async -> Void
-    ) -> some View {
-        Button {
-            Task { await action() }
-        } label: {
-            VStack(spacing: 3) {
-                Group {
-                    if simulator.activity == nil {
-                        Image(systemName: systemImage).font(.system(size: 17, weight: .semibold))
-                    } else {
-                        ProgressView().controlSize(.small).tint(.white)
-                    }
+    private var actions: some View {
+        HStack(spacing: 8) {
+            if isSet {
+                ActionTile("Stop", systemImage: "stop.fill", color: .red) { await simulator.stop() }
+            } else {
+                ActionTile("Teleport", systemImage: "location.fill", activity: simulator.activity) {
+                    await simulator.teleport(to: place)
                 }
-                .frame(height: 20)
-                Text(simulator.activity ?? title)
-                    .font(.footnote.weight(.semibold))
             }
-            .frame(maxWidth: .infinity, minHeight: 40)
+            ActionTile(
+                "Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill", isMain: false
+            ) { startRoute() }
+            .disabled(simulator.activity != nil)
         }
-        // A plain red background turns pink on glass, the system's button doesn't.
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 16))
-        .tint(color)
-        .allowsHitTesting(simulator.activity == nil)
     }
 
     // MARK: Text
 
     private var hints: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("To hide the text about automation, hold both volume buttons. The location stays.",
-                  systemImage: "eye.slash")
-            Label("Keep PearPort open in the background. Swiping it away brings the real location back.",
-                  systemImage: "rectangle.stack")
+            Hint("To hide the text about automation, hold both volume buttons. The location stays.",
+                 systemImage: "eye.slash")
+            Hint("Keep PearPort open in the background. Swiping it away brings the real location back.",
+                 systemImage: "rectangle.stack")
         }
-        .font(.footnote)
-        .labelStyle(HintLabelStyle())
     }
 
     private var details: some View {
@@ -164,19 +118,5 @@ struct PlaceCard: View {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
         style.timeZone = zone
         return Date.now.formatted(style)
-    }
-}
-
-/// Lines up the texts, although the symbols differ in width.
-private struct HintLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            configuration.icon
-                .foregroundStyle(.secondary)
-                .frame(width: 22)
-            // Stronger than secondary, which gets lost on glass over a colourful map.
-            configuration.title
-                .foregroundStyle(.primary.opacity(0.8))
-        }
     }
 }

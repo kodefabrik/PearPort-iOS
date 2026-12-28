@@ -1,14 +1,19 @@
 import MapKit
+import PearPortKit
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// The sheet over the map: search, or the place that is selected.
+/// The sheet over the map: search, the place that is selected, or a route.
 struct PlaceSheet: View {
     let map: MapController
     let simulator: Simulator
+    let planner: RoutePlanner
+    let player: RoutePlayer
     let position: SheetPosition
 
     @State private var search = PlaceSearch()
     @State private var height = Self.small
+    @State private var isChoosingFile = false
     @FocusState private var isTyping: Bool
 
     private static let small = PresentationDetent.height(80)
@@ -16,8 +21,11 @@ struct PlaceSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let place = map.selection {
-                PlaceCard(place: place, map: map, simulator: simulator)
+            if planner.isOpen {
+                RouteCard(planner: planner, player: player, simulator: simulator)
+                    .transition(.blurReplace)
+            } else if let place = map.selection {
+                PlaceCard(place: place, map: map, simulator: simulator) { startRoute(to: place) }
                     .transition(.blurReplace)
             } else {
                 SearchField(text: $search.text, isTyping: $isTyping) { submit() }
@@ -28,6 +36,7 @@ struct PlaceSheet: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.smooth(duration: 0.25), value: map.selection == nil)
+        .animation(.smooth(duration: 0.25), value: planner.isOpen)
         .background {
             Color.clear
                 .ignoresSafeArea()
@@ -40,8 +49,13 @@ struct PlaceSheet: View {
             height = Self.middle
         }
         .onChange(of: map.selection == nil) { _, isGone in
-            if isGone { height = Self.small }
+            if isGone, !planner.isOpen { height = Self.small }
         }
+        .onChange(of: planner.isOpen) { _, isOpen in
+            isTyping = false
+            height = isOpen ? Self.middle : Self.small
+        }
+        .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.geoJSON, .json], onCompletion: open)
         .onChange(of: isTyping) { _, isTyping in
             guard isTyping else { return }
             search.prefer(map.view.region)
@@ -59,9 +73,7 @@ struct PlaceSheet: View {
 
     @ViewBuilder private var suggestions: some View {
         if search.text.isEmpty {
-            ContentUnavailableView(
-                "Choose a Place", systemImage: "mappin.and.ellipse",
-                description: Text("Search, tap a place, or touch and hold the map."))
+            start
         } else {
             List {
                 if let place = search.coordinates {
@@ -76,6 +88,44 @@ struct PlaceSheet: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.immediately)
+        }
+    }
+
+    /// What to do without a search.
+    private var start: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(spacing: 0) {
+                StartRow(title: "Draw a Route", systemImage: "arrow.triangle.turn.up.right.diamond.fill") {
+                    planner.open()
+                }
+                Divider().padding(.leading, 56)
+                StartRow(title: "Open a Route File", systemImage: "folder") { isChoosingFile = true }
+            }
+            .background(.fill.quaternary, in: .rect(cornerRadius: 20))
+            Hint("To choose a place, tap it, or touch and hold the map.", systemImage: "mappin")
+                .padding(.horizontal, 4)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 24)
+    }
+
+    /// Leads from where the iPhone is now to this place, or starts at it if it is there.
+    private func startRoute(to place: Place) {
+        let end = Coordinate(place.coordinate)
+        let current = (simulator.place?.coordinate ?? map.reportedLocation?.coordinate).map { Coordinate($0) }
+        let points = [current, end].compactMap(\.self)
+        planner.open(with: points.first?.distance(to: end) ?? 0 > 20 ? points : [end])
+        map.deselect()
+        map.fit(points)
+    }
+
+    private func open(_ file: Result<URL, any Error>) {
+        do {
+            try planner.open(file.get())
+            map.fit(planner.route?.points ?? [])
+        } catch {
+            simulator.problem = .init(
+                title: "Couldn't Open This File", message: error.localizedDescription)
         }
     }
 
@@ -132,6 +182,28 @@ private struct SearchField: View {
         .background(.fill.tertiary, in: .capsule)
         .contentShape(.capsule)
         .onTapGesture { isTyping.wrappedValue = true }
+    }
+}
+
+private struct StartRow: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(.tint)
+                    .frame(width: 26)
+                Text(title)
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 }
 

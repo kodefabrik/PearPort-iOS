@@ -120,6 +120,7 @@ case $command in
         with_iphone core/target/release/examples/pair
         ;;
     test)
+        in_docker --workdir /src/PearPortKit -- swift test
         in_docker --workdir /src/core -- cargo test --locked --lib
         ;;
     shell)

@@ -1,5 +1,6 @@
 import MapKit
 import Observation
+import PearPortKit
 
 /// Suggests places while typing.
 @MainActor @Observable
@@ -7,7 +8,7 @@ final class PlaceSearch: NSObject {
     var text = "" {
         didSet {
             guard text != oldValue else { return }
-            coordinates = Place(coordinates: text)
+            coordinates = Coordinate(text).map { Place($0.onMap) }
             // An empty text would make the completer report an error.
             if text.isEmpty || coordinates != nil {
                 completer.cancel()
