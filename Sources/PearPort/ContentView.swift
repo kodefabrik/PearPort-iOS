@@ -22,6 +22,11 @@ struct ContentView: View {
                 FloatingControls(
                     map: map, simulator: simulator, planner: planner, player: player, position: position)
             }
+            .overlay(alignment: .topLeading) {
+                Wordmark()
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .padding(.leading, 22)
+            }
             .sheet(isPresented: .constant(true)) {
                 PlaceSheet(
                     map: map, simulator: simulator, planner: planner, player: player, position: position)
