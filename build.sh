@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Build PearPort and install it on an iPhone from Linux, using Docker.
+# On a Mac, open PearPort.xcodeproj in Xcode instead.
 #
 #   ./build.sh sdk <Xcode.xip>   once: take the iOS SDK out of Xcode 27.3 (needs 10 GB free, keeps 3.5)
 #   ./build.sh login             once: sign in with the Apple account for test builds
@@ -17,6 +18,8 @@ fail() {
     echo "$1" >&2
     exit 1
 }
+
+[ "$(uname)" = Linux ] || fail "This script is for Linux. On a Mac, open PearPort.xcodeproj in Xcode."
 
 command=${1:-install}
 [ $# -eq 0 ] || shift
@@ -65,8 +68,9 @@ need_sdk() {
 
 # with_iphone command
 with_iphone() {
-    # usbmuxd only runs while an iPhone is connected.
-    [ -S /var/run/usbmuxd ] || fail "No iPhone found. Connect it with a cable, unlock it and tap Trust."
+    # usbmuxd only runs while an iPhone is connected, but its socket can stay behind.
+    { [ -S /var/run/usbmuxd ] && pgrep -x usbmuxd > /dev/null; } ||
+        fail "No iPhone found. Connect it with a cable, unlock it and tap Trust."
     in_docker --mount type=bind,src=/var/run/usbmuxd,dst=/var/run/usbmuxd -- "$@"
 }
 

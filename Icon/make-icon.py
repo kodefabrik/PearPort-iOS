@@ -11,6 +11,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 FOLDER = pathlib.Path(__file__).parent
+# In an asset catalog, because Xcode expects it there.
+APP_ICON = FOLDER / "Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 SIZE = 1024
 # Drawn larger, for smooth edges.
 CANVAS = SIZE * 2
@@ -98,7 +100,7 @@ def main():
     picture = picture * (1 - shape[..., None]) + glass * shape[..., None]
     icon = Image.fromarray((np.clip(picture, 0, 1) * 255).round().astype(np.uint8))
     # Without transparency, which iOS would fill with black. It rounds the corners itself.
-    icon.resize((SIZE, SIZE), Image.LANCZOS).save(FOLDER / "AppIcon.png", optimize=True)
+    icon.resize((SIZE, SIZE), Image.LANCZOS).save(APP_ICON, optimize=True)
 
 
 if __name__ == "__main__":

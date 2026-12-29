@@ -1,0 +1,37 @@
+# Builds PearPort with Xcode and runs the tests on a Mac. Signing and installing need an iPhone
+# and an Apple account, so they aren't part of it.
+name: Build on macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 27.3
+        run: sudo xcode-select --switch /Applications/Xcode_27.3.app
+
+      - name: Build the app
+        run: >
+          xcodebuild build -project PearPort.xcodeproj -scheme PearPort
+          -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO
+
+      - name: Test the Swift code
+        working-directory: PearPortKit
+        run: swift test
+
+      - name: Test the Rust code
+        working-directory: core
+        run: cargo test --locked --lib
