@@ -11,21 +11,28 @@ struct Wordmark: View {
     /// Pictures from above are dark in light mode, too.
     private var isOnDark: Bool { colorScheme == .dark || style != .standard }
 
+    /// The gray of the weather in Apple Maps. It gets lost on a light map.
+    private var gray: Color { isOnDark ? Color(red: 0.82, green: 0.816, blue: 0.839) : Color(white: 0.39) }
+
     var body: some View {
         HStack(spacing: 6) {
-            Pear()
-                .aspectRatio(Pear.size, contentMode: .fit)
-                .frame(height: height)
+            Color.clear
+                .frame(width: height * Pear.size.width / Pear.size.height, height: height)
+                .glassEffect(.regular.tint(gray.opacity(0.6)), in: Pear())
+                .environment(\.colorScheme, isOnDark ? .dark : .light)
+                // Only around the edge, because glass shows what is behind it.
+                .background {
+                    Pear().stroke(isOnDark ? .black.opacity(0.6) : .white, lineWidth: 2).blur(radius: 1.5)
+                }
                 .accessibilityHidden(true)
-            // The same font as on the desktop.
+            // The same font as on the desktop. Letters this thin can't be read as glass.
             Text("PearPort").font(.headline).padding(.top, 4)
+                .foregroundStyle(gray)
+                // Like the names on the map, which can be behind it.
+                .shadow(color: isOnDark ? .black.opacity(0.5) : .white, radius: 1.5)
+                .shadow(color: isOnDark ? .black.opacity(0.3) : .white.opacity(0.8), radius: 4)
         }
         .frame(minHeight: 32)
-        // The gray of the weather in Apple Maps. It gets lost on a light map.
-        .foregroundStyle(isOnDark ? Color(red: 0.82, green: 0.816, blue: 0.839) : Color(white: 0.39))
-        // Like the names on the map, which can be behind it.
-        .shadow(color: isOnDark ? .black.opacity(0.5) : .white, radius: 1.5)
-        .shadow(color: isOnDark ? .black.opacity(0.3) : .white.opacity(0.8), radius: 4)
         .accessibilityElement(children: .combine)
         // The map can be moved from here, too.
         .allowsHitTesting(false)
