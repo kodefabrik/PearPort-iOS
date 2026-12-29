@@ -84,7 +84,7 @@ PearPort has one of the most complex route systems of any location app:
 
 ## Installation
 
-There is no ready-made download yet. PearPort is built on a Mac with Xcode, or on Linux with Docker.
+There is no ready-made download yet. An `.ipa` file alone isn't enough: a computer also has to install Apple's **developer image** on the iPhone, because it contains the service that sets the location. The steps below build PearPort on a Mac with Xcode, or on Linux with Docker, and install the image.
 
 **Requirements**
 
@@ -148,7 +148,7 @@ Apps signed with a free Apple account expire after 7 days. To renew PearPort, pr
 |---|---|
 | "Automation Running, Hold Both Volume Buttons to Stop" covers the screen | Hold both volume buttons. A fixed location stays, a trip pauses until you press **Continue** |
 | "Passcode Needed" | Teleport again and enter the passcode. iOS asks once after every restart |
-| "Developer Image Missing" | Connect the iPhone and press **Run** in Xcode, or run `./build.sh image` on Linux. With [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) on Windows, macOS or Linux, run `pymobiledevice3 mounter auto-mount`. This can happen after an iOS update |
+| "Developer Image Missing" | Connect the iPhone and press **Run** in Xcode, or run `./build.sh image` on Linux. With an up-to-date [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) on Windows, macOS or Linux, run `pymobiledevice3 mounter auto-mount`. This can happen after an iOS update |
 | The real location is back | PearPort was swiped away in the app switcher. Keep it open in the background |
 | "Untrusted Developer" | Trust your account in **Settings > General > VPN & Device Management** |
 | PearPort no longer opens | The 7 days are over. See [Renewal](#renewal) |
