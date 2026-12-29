@@ -98,10 +98,21 @@ PearPort has one of the most complex route systems of any location app:
 
 3. On the iPhone, turn on **Settings > Privacy & Security > Developer Mode** and restart it. Then trust your account in **Settings > General > VPN & Device Management**.
 
-4. Install Apple's **developer image**, which contains the service that sets the location. With [uv](https://docs.astral.sh/uv/getting-started/installation/), this is one command:
-   ```bash
+4. Install Apple's **developer image**.
+
+   **Windows**
+   ```
+   winget install astral-sh.uv
+   ```
+   **macOS**
+   ```
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+   **Then, in a new terminal window**
+   ```
    uvx pymobiledevice3 mounter auto-mount
    ```
+   The image contains the service that sets the location. `uvx` is part of [uv](https://docs.astral.sh/uv/).
 
 5. Unplug the cable, open PearPort and touch and hold the map.
 
@@ -156,7 +167,7 @@ Apps signed with a free Apple account expire after 7 days. To renew PearPort, im
 
 | Problem | Fix |
 |---|---|
-| "Developer Image Missing" | Connect the iPhone and run `uvx pymobiledevice3 mounter auto-mount`, which needs [uv](https://docs.astral.sh/uv/getting-started/installation/). If you built PearPort yourself, you can also press **Run** in Xcode or run `./build.sh image` on Linux. This can happen after an iOS update |
+| "Developer Image Missing" | Connect the iPhone and repeat step 4 of the [installation](#ready-made-app). If you built PearPort yourself, press **Run** in Xcode or run `./build.sh image` on Linux. This can happen after an iOS update |
 | "Automation Running, Hold Both Volume Buttons to Stop" covers the screen | Hold both volume buttons. A fixed location stays, a trip pauses until you press **Continue** |
 | "Passcode Needed" | Teleport again and enter the passcode. iOS asks once after every restart |
 | The real location is back | PearPort was swiped away in the app switcher. Keep it open in the background |
