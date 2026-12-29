@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The trip on the map: its parts, how to travel, and the buttons to move along it.
 struct RouteCard: View {
+    let map: MapController
     @Bindable var planner: RoutePlanner
     let player: RoutePlayer
     let simulator: Simulator
@@ -142,7 +143,7 @@ struct RouteCard: View {
                     if planner.canChangeCourse { player.change(to: planner.changeCourse()) }
                     planner.isEditing = isPlaying
                 }
-                EndMenu(planner: planner, player: player, simulator: simulator) {
+                EndMenu(map: map, planner: planner, player: player, simulator: simulator) {
                     TileLabel(title: "End", systemImage: "stop.fill")
                 }
                 .buttonBorderShape(.roundedRectangle(radius: 16))

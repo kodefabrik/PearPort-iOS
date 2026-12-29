@@ -108,6 +108,13 @@ final class MapController: NSObject {
         hold(place)
     }
 
+    /// The same for a place that can be outside of what the map shows, or under the sheet.
+    func selectInView(_ place: Place) {
+        select(place)
+        let point = view.convert(place.coordinate, toPointTo: view)
+        if view.bounds.contains(point) { moveOutFromUnderSheet(point) } else { show(place.coordinate) }
+    }
+
     private func hold(_ place: Place) {
         selection = place
         pin.coordinate = place.coordinate

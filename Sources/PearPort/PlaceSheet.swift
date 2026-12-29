@@ -29,7 +29,7 @@ struct PlaceSheet: View {
                 )
                 .transition(.blurReplace)
             } else if planner.isOpen, !search.isInFront {
-                RouteCard(planner: planner, player: player, simulator: simulator)
+                RouteCard(map: map, planner: planner, player: player, simulator: simulator)
                     .transition(.blurReplace)
             } else {
                 HStack(spacing: 8) {

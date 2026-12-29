@@ -26,12 +26,12 @@ struct FloatingControls: View {
                     if let place = simulator.place, !isInCard {
                         Group {
                             if player.state == .idle {
-                                StatusIsland(place: place, simulator: simulator, planner: planner, player: player) {
+                                StatusIsland(place: place, map: map, simulator: simulator, planner: planner, player: player) {
                                     if !planner.isOpen { map.select(place) }
                                     map.show(place.coordinate)
                                 }
                             } else {
-                                RouteIsland(player: player, planner: planner, simulator: simulator)
+                                RouteIsland(map: map, player: player, planner: planner, simulator: simulator)
                             }
                         }
                         .transition(.blurReplace)
@@ -119,6 +119,7 @@ struct FloatingControls: View {
 /// Shows where the iPhone is kept, and ends it.
 private struct StatusIsland: View {
     let place: Place
+    let map: MapController
     let simulator: Simulator
     let planner: RoutePlanner
     let player: RoutePlayer
@@ -153,7 +154,7 @@ private struct StatusIsland: View {
     @ViewBuilder private var stop: some View {
         let label = Text("Stop").font(.subheadline.weight(.semibold))
         if player.playback != nil {
-            EndMenu(planner: planner, player: player, simulator: simulator) { label }
+            EndMenu(map: map, planner: planner, player: player, simulator: simulator) { label }
         } else {
             Button { Task { await simulator.stop() } } label: { label }
                 .buttonStyle(.borderedProminent)
@@ -164,6 +165,7 @@ private struct StatusIsland: View {
 
 /// Shows how far it still is on a trip, with the buttons to pause and end it.
 private struct RouteIsland: View {
+    let map: MapController
     let player: RoutePlayer
     let planner: RoutePlanner
     let simulator: Simulator
@@ -210,7 +212,7 @@ private struct RouteIsland: View {
             .buttonStyle(.plain)
             .accessibilityLabel(player.state == .playing ? "Pause" : "Continue")
 
-            EndMenu(planner: planner, player: player, simulator: simulator) {
+            EndMenu(map: map, planner: planner, player: player, simulator: simulator) {
                 Text("End").font(.subheadline.weight(.semibold))
             }
             .buttonBorderShape(.capsule)

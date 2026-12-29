@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The two ways to end a trip. A menu, because the wrong one can't be undone.
 struct EndMenu<Label: View>: View {
+    let map: MapController
     let planner: RoutePlanner
     let player: RoutePlayer
     let simulator: Simulator
@@ -9,9 +10,11 @@ struct EndMenu<Label: View>: View {
 
     var body: some View {
         Menu {
+            // Then everything looks as if someone had teleported there.
             Button("Stay Here", systemImage: "mappin.and.ellipse") {
-                planner.endTrip()
                 player.stay()
+                planner.close()
+                if let place = simulator.place { map.selectInView(place) }
             }
             Button("Back to Real Location", systemImage: "location.fill") {
                 player.reset()
