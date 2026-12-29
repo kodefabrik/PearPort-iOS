@@ -84,25 +84,33 @@ PearPort has one of the most complex route systems of any location app:
 
 ## Installation
 
-There is no ready-made download yet. An `.ipa` file alone isn't enough: a computer also has to install Apple's **developer image** on the iPhone, because it contains the service that sets the location. The steps below build PearPort on a Mac with Xcode, or on Linux with Docker, and install the image.
-
 **Requirements**
 
 - iPhone with **iOS 27.0 or newer**, tested on iOS 27.2.1
-- **Xcode 27.3** from [Apple](https://developer.apple.com/download/all/)
+- Computer with Windows, macOS or Linux, and a USB cable. Windows also needs [iTunes](https://apple.co/ms)
 - Apple account. A free one is enough, and a separate one is recommended
-- USB cable
 
-Get the code first:
+### Ready-made app
 
-```bash
-git clone https://github.com/kodefabrik/PearPort-iOS.git
-cd PearPort-iOS
-```
+1. Download `PearPort.ipa` from the [latest release](https://github.com/kodefabrik/PearPort-iOS/releases/latest).
 
-### macOS
+2. Connect the iPhone, unlock it and tap **Trust**. Open [iloader](https://github.com/nab138/iloader), sign in with your Apple account and choose **Import IPA**.
 
-1. Install Xcode, and Rust with [rustup](https://rustup.rs).
+3. On the iPhone, turn on **Settings > Privacy & Security > Developer Mode** and restart it. Then trust your account in **Settings > General > VPN & Device Management**.
+
+4. Install Apple's **developer image**, which contains the service that sets the location. With [uv](https://docs.astral.sh/uv/getting-started/installation/), this is one command:
+   ```bash
+   uvx pymobiledevice3 mounter auto-mount
+   ```
+
+5. Unplug the cable, open PearPort and touch and hold the map.
+
+### Build on macOS
+
+1. Install [Xcode 27.3](https://developer.apple.com/download/all/), and Rust with [rustup](https://rustup.rs). Then get the code:
+   ```bash
+   git clone https://github.com/kodefabrik/PearPort-iOS.git
+   ```
 
 2. Open `PearPort.xcodeproj`. Under **Signing & Capabilities**, choose your Apple account as the **Team**.
 
@@ -114,12 +122,14 @@ cd PearPort-iOS
 
 6. Unplug the cable, open PearPort and touch and hold the map.
 
-### Linux
+### Build on Linux
 
-Needs a 64-bit Intel or AMD computer with [Docker](https://docs.docker.com/engine/install/), `usbmuxd` and 10 GB of free space. Xcode itself doesn't run on Linux: PearPort takes the iOS SDK out of the downloaded `.xip`, and [xtool](https://github.com/xtool-org/xtool) signs and installs the app. xtool sends your password to Apple and keeps the login in `~/.local/share/pearport-ios`.
+Needs a 64-bit Intel or AMD computer with [Docker](https://docs.docker.com/engine/install/), `usbmuxd` and 10 GB of free space. Xcode itself doesn't run on Linux: PearPort takes the iOS SDK out of the `.xip` of [Xcode 27.3](https://developer.apple.com/download/all/), and [xtool](https://github.com/xtool-org/xtool) signs and installs the app. xtool sends your password to Apple and keeps the login in `~/.local/share/pearport-ios`.
 
-1. Set up the build environment and sign in with the Apple account:
+1. Get the code, set up the build environment and sign in with the Apple account:
    ```bash
+   git clone https://github.com/kodefabrik/PearPort-iOS.git
+   cd PearPort-iOS
    ./build.sh sdk ~/Downloads/Xcode_27.3.xip   # path to the downloaded file
    ./build.sh login
    ```
@@ -140,15 +150,15 @@ Needs a 64-bit Intel or AMD computer with [Docker](https://docs.docker.com/engin
 
 ### Renewal
 
-Apps signed with a free Apple account expire after 7 days. To renew PearPort, press **Run** in Xcode or run `./build.sh` again.
+Apps signed with a free Apple account expire after 7 days. To renew PearPort, import `PearPort.ipa` in iloader again, press **Run** in Xcode or run `./build.sh` again. The developer image stays installed.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
+| "Developer Image Missing" | Connect the iPhone and run `uvx pymobiledevice3 mounter auto-mount`, which needs [uv](https://docs.astral.sh/uv/getting-started/installation/). If you built PearPort yourself, you can also press **Run** in Xcode or run `./build.sh image` on Linux. This can happen after an iOS update |
 | "Automation Running, Hold Both Volume Buttons to Stop" covers the screen | Hold both volume buttons. A fixed location stays, a trip pauses until you press **Continue** |
 | "Passcode Needed" | Teleport again and enter the passcode. iOS asks once after every restart |
-| "Developer Image Missing" | Connect the iPhone and press **Run** in Xcode, or run `./build.sh image` on Linux. With an up-to-date [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) on Windows, macOS or Linux, run `pymobiledevice3 mounter auto-mount`. This can happen after an iOS update |
 | The real location is back | PearPort was swiped away in the app switcher. Keep it open in the background |
 | "Untrusted Developer" | Trust your account in **Settings > General > VPN & Device Management** |
 | PearPort no longer opens | The 7 days are over. See [Renewal](#renewal) |
@@ -184,7 +194,7 @@ Tests on Linux, or on a Mac with `swift test` in `PearPortKit/` and `cargo test 
 ./build.sh test      # run the tests
 ```
 
-**Planned:** ready-made download, joystick, favourites, recent places and GPX files.
+**Planned:** joystick, favourites, recent places and GPX files.
 
 ## License
 
