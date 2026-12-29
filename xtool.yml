@@ -1,7 +1,9 @@
 version: 1
 bundleID: io.github.kodefabrik.pearport
 infoPath: Info.plist
-# Drawn by Icon/make-icon.py.
-iconPath: Icon/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+resources:
+  # Icon/AppIcon.icon, compiled by Xcode, because Linux can't. After changing the icon, take the
+  # new file out of the PearPort.ipa that the Mac build on GitHub keeps.
+  - Icon/Assets.car
 # No editor on this machine uses xtool's language server file.
 skipLSP: true
