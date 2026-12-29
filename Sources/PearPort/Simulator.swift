@@ -8,9 +8,12 @@ final class Simulator: NSObject {
     struct Problem {
         let title: String
         let message: String
-        /// Whether installing the developer image can solve it.
-        var needsImage = false
+        /// Whether PearPort can solve it by installing the developer image.
+        var canInstallImage = false
+        /// Whether a computer can solve it. The instructions are in the README.
+        var needsComputer = false
 
+        static let instructions = URL(string: "https://github.com/kodefabrik/PearPort-iOS#troubleshooting")!
         static let unknownLocation = Problem(
             title: "Location Unknown",
             message: "iOS hasn't found this iPhone yet. Try again in a moment, or let the route begin "
@@ -187,7 +190,8 @@ final class Simulator: NSObject {
             activity = nil
             Log.write("Image failed: \(error.localizedDescription)")
             problem = Problem(
-                title: "Couldn't Install the Image", message: error.localizedDescription, needsImage: true)
+                title: "Couldn't Install the Image", message: error.localizedDescription,
+                canInstallImage: true, needsComputer: true)
             return
         }
         activity = nil
@@ -197,12 +201,20 @@ final class Simulator: NSObject {
     func show(_ error: any Error) {
         let details = error.localizedDescription
         switch (error as? Failure)?.reason {
-        case .imageMissing:
+        case .imageMissing where PairingRecord.load() != nil:
             problem = Problem(
                 title: "Developer Image Missing",
                 message: "PearPort needs a file from Apple to change the location. "
                     + "Connect to Wi-Fi to install it, about 20 MB.",
-                needsImage: true)
+                canInstallImage: true)
+        case .imageMissing:
+            // Without a pairing record, only a computer can install it.
+            problem = Problem(
+                title: "Developer Image Missing",
+                message: "PearPort needs a file from Apple to change the location. "
+                    + "Connect this iPhone to a computer with a cable to install it. "
+                    + "After that, changing the location works without the computer.",
+                needsComputer: true)
         case .notAllowed:
             problem = Problem(
                 title: "Passcode Needed",

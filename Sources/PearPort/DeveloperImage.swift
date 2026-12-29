@@ -17,7 +17,7 @@ enum DeveloperImage {
     /// Downloads and installs the image. Needs Wi-Fi with internet.
     static func install() async throws {
         guard let record = PairingRecord.load() else {
-            throw Failure("Connect the iPhone to a computer and install PearPort again.")
+            throw Failure("Only a computer can install it on this iPhone.")
         }
         let folder = try await download()
         // The function blocks, so it runs outside the threads the app shares.

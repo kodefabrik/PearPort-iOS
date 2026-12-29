@@ -148,7 +148,7 @@ Apps signed with a free Apple account expire after 7 days. To renew PearPort, pr
 |---|---|
 | "Automation Running, Hold Both Volume Buttons to Stop" covers the screen | Hold both volume buttons. A fixed location stays, a trip pauses until you press **Continue** |
 | "Passcode Needed" | Teleport again and enter the passcode. iOS asks once after every restart |
-| "Developer Image Missing" | Connect the iPhone and press **Run** in Xcode, or run `./build.sh image` on Linux. This can happen after an iOS update |
+| "Developer Image Missing" | Connect the iPhone and press **Run** in Xcode, or run `./build.sh image` on Linux. With [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) on Windows, macOS or Linux, run `pymobiledevice3 mounter auto-mount`. This can happen after an iOS update |
 | The real location is back | PearPort was swiped away in the app switcher. Keep it open in the background |
 | "Untrusted Developer" | Trust your account in **Settings > General > VPN & Device Management** |
 | PearPort no longer opens | The 7 days are over. See [Renewal](#renewal) |

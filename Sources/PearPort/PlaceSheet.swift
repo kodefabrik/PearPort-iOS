@@ -305,8 +305,13 @@ extension View {
         return alert(
             simulator.problem?.title ?? "", isPresented: isPresented, presenting: simulator.problem
         ) { problem in
-            if problem.needsImage {
+            if problem.canInstallImage {
                 Button("Install") { Task { await simulator.installImage() } }
+            }
+            if problem.needsComputer {
+                Button("Show Instructions") { UIApplication.shared.open(Simulator.Problem.instructions) }
+            }
+            if problem.canInstallImage || problem.needsComputer {
                 Button("Cancel", role: .cancel) {}
             }
         } message: { problem in
