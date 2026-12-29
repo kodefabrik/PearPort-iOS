@@ -5,9 +5,9 @@ name: Build on macOS
 on:
   push:
     branches: [main]
-    paths-ignore: [README.md, docs/**]
+    paths-ignore: [README.md, docs/**, helper/**, .github/workflows/helper.yml]
   pull_request:
-    paths-ignore: [README.md, docs/**]
+    paths-ignore: [README.md, docs/**, helper/**, .github/workflows/helper.yml]
   workflow_dispatch:
 
 permissions:

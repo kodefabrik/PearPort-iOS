@@ -9,7 +9,7 @@
 #   ./build.sh pair              give the installed app its pairing record
 #   ./build.sh compile           only build, needs no iPhone and no login
 #   ./build.sh test              run the tests
-#   ./build.sh licenses          after changing the Rust libraries: write their licenses for the app
+#   ./build.sh licenses          after changing the Rust libraries: write their licenses
 #   ./build.sh shell [command]   open a shell, or run a command, in the build environment
 #
 # The SDK and the login are kept in ~/.local/share/pearport-ios, outside this repository.
@@ -127,6 +127,7 @@ case $command in
     test)
         in_docker --workdir /src/PearPortKit -- swift test
         in_docker --workdir /src/core -- cargo test --locked --lib
+        in_docker --workdir /src/helper -- cargo test --locked
         in_docker --workdir /src/core -- cargo run --locked --release --example licenses -- --check
         ;;
     licenses)

@@ -1,0 +1,66 @@
+# Builds PearPort Helper for Windows and macOS. Only started by hand, before a release.
+name: Build the helper
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: helper
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Works without installing anything from Microsoft first.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - run: cargo test --locked -- --include-ignored
+
+      - run: cargo build --locked --release
+
+      - run: mv target/release/pearport-helper.exe PearPort-Helper.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: helper/PearPort-Helper.exe
+          archive: false
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - run: cargo test --locked -- --include-ignored
+
+      - name: Build for Apple silicon and Intel
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --locked --release --target aarch64-apple-darwin --target x86_64-apple-darwin
+
+      # In a zip, because a downloaded program can't be opened without its permission to run.
+      - name: Pack both as one program
+        run: |
+          lipo -create -output "PearPort Helper" target/{aarch64,x86_64}-apple-darwin/release/pearport-helper
+          codesign --force --sign - "PearPort Helper"
+          "./PearPort Helper" --licenses | head -1
+          ditto -c -k "PearPort Helper" PearPort-Helper-macOS.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: helper/PearPort-Helper-macOS.zip
+          archive: false
+          if-no-files-found: error

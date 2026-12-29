@@ -11,10 +11,13 @@ crate-type = ["staticlib", "rlib"]
 
 # After changing these, run "./build.sh licenses".
 [dependencies]
-nix = { version = "0.31", default-features = false, features = ["net"] }
 plist = "1.8"
-socket2 = { version = "0.6", features = ["all"] }
 tokio = { version = "1", features = ["fs", "macros", "net", "rt", "time"] }
+
+# Only for the way from the iPhone to itself.
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["net"] }
+socket2 = { version = "0.6", features = ["all"] }
 
 # Its interface changes between versions, so one commit is pinned.
 # "rustcrypto" is pure Rust: nothing has to be compiled with Apple's C headers.

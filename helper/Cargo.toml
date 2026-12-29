@@ -1,0 +1,30 @@
+[package]
+name = "pearport-helper"
+version = "1.0.0"
+edition = "2024"
+description = "Installs Apple's developer image on a connected iPhone"
+license-file = "../LICENSE"
+publish = false
+
+# After changing these, run "./build.sh licenses".
+[dependencies]
+pearport-core = { path = "../core" }
+# Tries IPv4 and IPv6 at the same time. The library below waits minutes when one is blocked.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false }
+rustls-rustcrypto = "0.1.0-pre.0"
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+
+# The same commit as in core.
+[dependencies.idevice]
+git = "https://github.com/jkcoxson/idevice"
+rev = "b907d7887b8c71290970c94972ece1dc1d1bbe6a"
+default-features = false
+features = ["amfi", "core_device_proxy", "rustcrypto", "usbmuxd"]
+
+[build-dependencies]
+winresource = { version = "0.1", default-features = false }
+
+[profile.release]
+lto = "thin"
+strip = true

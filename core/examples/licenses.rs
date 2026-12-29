@@ -1,7 +1,8 @@
-//! Writes the page "Licenses" that iOS shows in Settings > Apps > PearPort.
+//! Writes the page "Licenses" that iOS shows in Settings > Apps > PearPort, and the same as a
+//! text for PearPort Helper.
 //!
 //! Runs on the computer, through "./build.sh licenses". Needed again after every change to
-//! the dependencies. With "--check", it only says whether the page is up to date.
+//! the dependencies. With "--check", it only says whether both are up to date.
 
 use std::{
     collections::{BTreeSet, HashMap},
@@ -15,7 +16,9 @@ use plist::{Dictionary, Value};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
-const TARGET: &str = "aarch64-apple-ios";
+const APP: (&str, &[&str]) = ("core", &["aarch64-apple-ios"]);
+const HELPER: (&str, &[&str]) =
+    ("helper", &["x86_64-pc-windows-msvc", "aarch64-apple-darwin", "x86_64-apple-darwin"]);
 /// Libraries inside Rust's standard library. Its folder also has some that only tests use.
 const INSIDE_RUST: [&str; 6] = ["cfg-if", "gimli", "hashbrown", "libc", "memchr", "rustc-demangle"];
 /// More of them, all under the MIT License. Rust's own list leaves them out.
@@ -42,52 +45,56 @@ fn main() -> Result<()> {
     let rust = PathBuf::from(run("rustc", &["--print", "sysroot"])?.trim()).join("share/doc/rust");
     let mit = Mit::new(&fs::read_to_string(rust.join("licenses/MIT.txt"))?)?;
 
-    let mut libraries = linked_libraries(&mit)?;
-    libraries.extend(rust_libraries(&fs::read_to_string(rust.join("COPYRIGHT-library.html"))?)?);
-    libraries.extend(UNLISTED_INSIDE_RUST.map(|(name, copyright)| Library {
-        name: inside_rust(name),
-        text: format!("{copyright}\n\n{}", mit.text),
-    }));
-    libraries.sort_by_key(|library| library.name.to_lowercase());
-
-    let mut groups = vec![group("PearPort", &fs::read_to_string(project.join("LICENSE"))?)];
-    let count = libraries.len();
-    for Library { name, text } in libraries {
-        let notice = match mit.copyright(&text) {
-            Some(copyright) if copyright.is_empty() => "MIT License, see the end of this page.".into(),
-            Some(copyright) => format!("{copyright}\nMIT License, see the end of this page."),
-            None => text,
-        };
-        groups.push(group(&name, &notice));
-    }
-    groups.push(group("Rust Standard Library", "Copyright (c) The Rust Project Contributors\nMIT License, see the end of this page."));
+    let page = fs::read_to_string(rust.join("COPYRIGHT-library.html"))?;
     let unicode = fs::read_to_string(rust.join("licenses/Unicode-3.0.txt"))?;
-    groups.push(group("Unicode data in the Rust Standard Library", &unicode));
-    groups.push(group("MIT License", &mit.text));
+    let license = fs::read_to_string(project.join("LICENSE"))?;
+    let notices = |(package, targets): (&str, &[&str])| -> Result<Vec<(String, String)>> {
+        let mut libraries = linked_libraries(&project.join(package).join("Cargo.toml"), targets, &mit)?;
+        libraries.extend(rust_libraries(&page)?);
+        libraries.extend(UNLISTED_INSIDE_RUST.map(|(name, copyright)| Library {
+            name: inside_rust(name),
+            text: format!("{copyright}\n\n{}", mit.text),
+        }));
+        libraries.sort_by_key(|library| library.name.to_lowercase());
+
+        let mut notices = vec![("PearPort".into(), license.clone())];
+        for Library { name, text } in libraries {
+            let notice = match mit.copyright(&text) {
+                Some(copyright) => format!("{copyright}\nMIT License, see the end of this page."),
+                None => text,
+            };
+            notices.push((name, notice.trim().into()));
+        }
+        notices.push(("Rust Standard Library".into(), "Copyright (c) The Rust Project Contributors\nMIT License, see the end of this page.".into()));
+        notices.push(("Unicode data in the Rust Standard Library".into(), unicode.clone()));
+        notices.push(("MIT License".into(), mit.text.clone()));
+        Ok(notices)
+    };
+    let (app, helper) = (notices(APP)?, notices(HELPER)?);
+    let count = format!("{} parts of the app and {} of the helper", app.len(), helper.len());
 
     let mut link = Dictionary::new();
     link.insert("Type".into(), "PSChildPaneSpecifier".into());
     link.insert("Title".into(), "Licenses".into());
     link.insert("File".into(), "Licenses".into());
+    let groups = app.iter().map(|(title, text)| group(title, text)).collect();
+    let text: String = helper.iter().map(|(title, text)| format!("{title}\n\n{}\n\n\n", text.trim())).collect();
 
-    let folder = project.join("Settings.bundle");
     let is_check = std::env::args().any(|argument| argument == "--check");
-    for (file, content) in [("Root.plist", vec![link.into()]), ("Licenses.plist", groups)] {
-        let mut page = Dictionary::new();
-        page.insert("PreferenceSpecifiers".into(), Value::Array(content));
-        let mut data = Vec::new();
-        Value::Dictionary(page).to_writer_xml(&mut data)?;
-        data.push(b'\n');
-
-        let path = folder.join(file);
+    for (file, content) in [
+        ("Settings.bundle/Root.plist", settings_page(vec![link.into()])?),
+        ("Settings.bundle/Licenses.plist", settings_page(groups)?),
+        ("helper/Licenses.txt", text.into_bytes()),
+    ] {
+        let path = project.join(file);
         if !is_check {
-            fs::create_dir_all(&folder)?;
-            fs::write(&path, data)?;
-        } else if fs::read(&path).ok() != Some(data) {
+            fs::create_dir_all(path.parent().ok_or("no folder")?)?;
+            fs::write(&path, content)?;
+        } else if fs::read(&path).ok() != Some(content) {
             return Err(format!("{file} is out of date. Run: ./build.sh licenses").into());
         }
     }
-    println!("Licenses of {count} libraries: {}", if is_check { "up to date" } else { "written" });
+    println!("Licenses of {count}: {}", if is_check { "up to date" } else { "written" });
     Ok(())
 }
 
@@ -132,24 +139,24 @@ fn words(text: &str) -> String {
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Everything that is linked into the app, but not what only runs during the build.
-fn linked_libraries(mit: &Mit) -> Result<Vec<Library>> {
+/// Everything that is linked into a program, but not what only runs during the build.
+fn linked_libraries(manifest: &Path, targets: &[&str], mit: &Mit) -> Result<Vec<Library>> {
     let cargo = std::env::var("CARGO")?;
-    let common = ["--locked", "--manifest-path", concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")];
-    let tree = run(&cargo, &[&["tree"], &common[..], &[
-        "--target", TARGET, "--edges", "normal,no-proc-macro", "--prefix", "none", "--no-dedupe",
-        "--format", "{p}",
+    let common = ["--locked", "--manifest-path", manifest.to_str().ok_or("no path")?];
+    let targets: Vec<_> = targets.iter().flat_map(|target| ["--target", *target]).collect();
+    let tree = run(&cargo, &[&["tree"], &common[..], &targets[..], &[
+        "--edges", "normal,no-proc-macro", "--prefix", "none", "--no-dedupe", "--format", "{p}",
     ]].concat())?;
-    // For example "nix v0.31.4". The library of PearPort itself has its folder behind it.
+    // For example "nix v0.31.4". The parts of PearPort itself have their folder behind it.
     let linked: BTreeSet<(&str, &str)> = tree
         .lines()
         .filter_map(|line| line.split_once(" v"))
         .map(|(name, rest)| (name, rest.split(' ').next().unwrap_or(rest)))
-        .filter(|(name, _)| *name != env!("CARGO_PKG_NAME"))
+        .filter(|(name, _)| !name.starts_with("pearport-"))
         .collect();
 
     let metadata: serde_json::Value = serde_json::from_str(&run(&cargo, &[&["metadata"], &common[..], &[
-        "--format-version", "1", "--filter-platform", TARGET,
+        "--format-version", "1",
     ]].concat())?)?;
     let packages: HashMap<(&str, &str), &serde_json::Value> = metadata["packages"]
         .as_array()
@@ -236,6 +243,15 @@ fn rust_libraries(page: &str) -> Result<Vec<Library>> {
 
 fn inside_rust(name: &str) -> String {
     format!("{name}, in the Rust Standard Library")
+}
+
+fn settings_page(content: Vec<Value>) -> Result<Vec<u8>> {
+    let mut page = Dictionary::new();
+    page.insert("PreferenceSpecifiers".into(), Value::Array(content));
+    let mut data = Vec::new();
+    Value::Dictionary(page).to_writer_xml(&mut data)?;
+    data.push(b'\n');
+    Ok(data)
 }
 
 fn group(title: &str, text: &str) -> Value {
