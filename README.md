@@ -190,4 +190,6 @@ Tests on Linux, or on a Mac with `swift test` in `PearPortKit/` and `cargo test 
 
 [Elastic License 2.0](LICENSE). PearPort is not affiliated with Apple. Apple, iPhone and Xcode are trademarks of Apple Inc.
 
+The licenses of the libraries inside the app are in **Settings > Apps > PearPort > Licenses** on the iPhone.
+
 [^1]: Based on a review of public projects on 29 December 2026.

@@ -9,6 +9,7 @@ publish = false
 [lib]
 crate-type = ["staticlib", "rlib"]
 
+# After changing these, run "./build.sh licenses".
 [dependencies]
 nix = { version = "0.31", default-features = false, features = ["net"] }
 plist = "1.8"
@@ -29,8 +30,9 @@ features = [
     "tunnel_tcp_stack",
 ]
 
-# Only for examples/pair.rs, which runs on the computer.
+# Only for the examples, which run on the computer.
 [dev-dependencies]
+serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies.idevice]

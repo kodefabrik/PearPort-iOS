@@ -5,5 +5,7 @@ resources:
   # Icon/AppIcon.icon, compiled by Xcode, because Linux can't. After changing the icon, take the
   # new file out of the PearPort.ipa that the Mac build on GitHub keeps.
   - Icon/Assets.car
+  # The page in Settings > Apps > PearPort. Written by "./build.sh licenses".
+  - Settings.bundle
 # No editor on this machine uses xtool's language server file.
 skipLSP: true

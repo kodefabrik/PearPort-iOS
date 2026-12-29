@@ -9,6 +9,7 @@
 #   ./build.sh pair              give the installed app its pairing record
 #   ./build.sh compile           only build, needs no iPhone and no login
 #   ./build.sh test              run the tests
+#   ./build.sh licenses          after changing the Rust libraries: write their licenses for the app
 #   ./build.sh shell [command]   open a shell, or run a command, in the build environment
 #
 # The SDK and the login are kept in ~/.local/share/pearport-ios, outside this repository.
@@ -29,7 +30,7 @@ case $command in
         [ $# -eq 1 ] || fail "Usage: ./build.sh sdk <Xcode.xip>"
         xcode=$(realpath -e -- "$1") || exit 1
         ;;
-    login | compile | install | image | pair | test | shell) ;;
+    login | compile | install | image | pair | test | licenses | shell) ;;
     *) fail "Unknown command: $command. The top of build.sh lists the commands." ;;
 esac
 cd "$(dirname "$0")"
@@ -126,6 +127,10 @@ case $command in
     test)
         in_docker --workdir /src/PearPortKit -- swift test
         in_docker --workdir /src/core -- cargo test --locked --lib
+        in_docker --workdir /src/core -- cargo run --locked --release --example licenses -- --check
+        ;;
+    licenses)
+        in_docker --workdir /src/core -- cargo run --locked --release --example licenses
         ;;
     shell)
         [ $# -gt 0 ] || set -- bash

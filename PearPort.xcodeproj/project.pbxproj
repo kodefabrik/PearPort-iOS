@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* PearPortKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* PearPortKit */; };
 		A10000000000000000000003 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* AppIcon.icon */; };
+		A10000000000000000000004 /* Settings.bundle in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* Settings.bundle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -16,6 +17,7 @@
 		A10000000000000000000022 /* xcode.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = xcode.sh; sourceTree = "<group>"; };
 		A10000000000000000000023 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		A10000000000000000000024 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000025 /* Settings.bundle */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.plug-in"; path = Settings.bundle; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -45,6 +47,7 @@
 				A10000000000000000000052 /* core */,
 				A10000000000000000000053 /* Icon */,
 				A10000000000000000000024 /* Info.plist */,
+				A10000000000000000000025 /* Settings.bundle */,
 				A10000000000000000000054 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -150,6 +153,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000003 /* AppIcon.icon in Resources */,
+				A10000000000000000000004 /* Settings.bundle in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

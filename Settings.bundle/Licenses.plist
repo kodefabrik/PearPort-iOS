@@ -1,0 +1,1631 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>PearPort</string>
+			<key>FooterText</key>
+			<string>Elastic License 2.0 (ELv2)
+
+URL: https://www.elastic.co/licensing/elastic-license
+
+## Acceptance
+
+By using the software, you agree to all of the terms and conditions below.
+
+## Copyright License
+
+The licensor grants you a non-exclusive, royalty-free, worldwide,
+non-sublicensable, non-transferable license to use, copy, distribute, make
+available, and prepare derivative works of the software, in each case subject
+to the limitations and conditions below.
+
+## Limitations
+
+You may not provide the software to third parties as a hosted or managed
+service, where the service provides users with access to any substantial set
+of the features or functionality of the software.
+
+You may not move, change, disable, or circumvent the license key functionality
+in the software, and you may not remove or obscure any functionality in the
+software that is protected by the license key.
+
+You may not alter, remove, or obscure any licensing, copyright, or other notices
+of the licensor in the software. Any use of the licensor&apos;s trademarks is subject
+to applicable law.
+
+## Patents
+
+The licensor grants you a license, under any patent claims the licensor can
+license, or becomes able to license, to make, have made, use, sell, offer for
+sale, import and have imported the software, in each case subject to the
+limitations and conditions in this license. This license does not cover any
+patent claims that you cause to be infringed by modifications or additions to
+the software. If you or your company make any written claim that the software
+infringes or contributes to infringement of any patent, your patent license for
+the software granted under these terms ends immediately. If your company makes
+such a claim, your patent license ends immediately for work on behalf of your
+company.
+
+## Notices
+
+You must ensure that anyone who gets a copy of any part of the software from
+you also gets a copy of these terms.
+
+If you modify the software, you must include in any modified copies of the
+software prominent notices stating that you have modified the software.
+
+## No Other Rights
+
+These terms do not imply any licenses other than those expressly granted in
+these terms.
+
+## Termination
+
+If you use the software in violation of these terms, such use is not licensed,
+and your licenses will automatically terminate. If the licensor provides you
+with a notice of your violation, and you cease all violation of this license no
+later than 30 days after you receive that notice, your licenses will be
+reinstated retroactively. However, if you violate these terms after such
+reinstatement, any additional violation of these terms will cause your licenses
+to terminate automatically and permanently.
+
+## No Liability
+
+*As far as the law allows, the software comes as is, without any warranty or
+condition, and the licensor will not be liable to you for any damages arising
+out of these terms or the use or nature of the software, under any kind of
+legal claim.*
+
+## Definitions
+
+The **licensor** is the entity offering these terms, and the **software** is the
+software the licensor makes available under these terms, including any portion
+of it.
+
+**you** refers to the individual or entity agreeing to these terms.
+
+**your company** is any legal entity, sole proprietorship, or other kind of
+organization that you work for, plus all organizations that have control over,
+are under the control of, or are under common control with that organization.
+**control** means ownership of substantially all the assets of an entity, or the
+power to direct its management and policies by vote, contract, or otherwise.
+Control can be direct or indirect.
+
+**your licenses** are all the licenses granted to you for the software under
+these terms.
+
+**use** the software means anything you do with it that requires one of your
+licenses.
+
+**trademark** means trademarks, service marks, and similar rights.
+
+---
+
+Copyright 2025 kodefabrik. All Rights Reserved.
+
+Licensed under the Elastic License 2.0 (ELv2); you may not use this software
+except in compliance with the Elastic License 2.0. You may obtain a copy of the
+Elastic License 2.0 at https://www.elastic.co/licensing/elastic-license</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>addr2line, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016-2018 The gimli Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>adler2, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>aead 0.6.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019-2026 The RustCrypto Project Developers
+Copyright (c) 2019 MobileCoin, LLC
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>aes 0.9.4</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2024 The RustCrypto Project Developers
+Copyright (c) 2018 Artyom Pavlov
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>aes-gcm 0.11.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>async-stream 0.3.6</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019 Carl Lerche
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the &quot;Software&quot;), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+Copyright (c) 2018 David Tolnay
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the &quot;Software&quot;), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>base16ct 1.0.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 Steve &quot;Sc00bz&quot; Thomas (steve at tobtu dot com)
+Copyright (c) 2022-2025 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>base64 0.22.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015 Alice Maz
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>base64 0.23.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2025 Alice Maz, Marshall Pierce
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>base64ct 1.8.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 Steve &quot;Sc00bz&quot; Thomas (steve at tobtu dot com)
+Copyright (c) 2021-2025 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>bitflags 2.13.2</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>block-buffer 0.10.4</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2019 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>block-buffer 0.12.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2025 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>bytes 1.12.2</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018 Carl Lerche
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>cfg-if 1.0.5</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 Alex Crichton
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>cfg-if, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 Alex Crichton
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>chacha20 0.10.2</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>chacha20poly1305 0.11.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>cipher 0.5.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016-2025 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>cmov 0.5.4</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2022-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>const-oid 0.10.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2020-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>cpubits 0.1.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2023-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>cpufeatures 0.3.2</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2020-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>crypto-bigint 0.7.12</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2021-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>crypto-common 0.1.7</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2021 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>crypto-common 0.2.2</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2021-2026 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>crypto-primes 0.7.2</string>
+			<key>FooterText</key>
+			<string>Copyright 2022-* Bogdan Opanchuk
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>ctr 0.10.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2022 RustCrypto Developers
+Copyright (c) 2018 Artyom Pavlov
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>ctutils 0.4.9</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2025-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>curve25519-dalek 5.1.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
+Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2022-2026 Tony Arcieri. All rights reserved.
+Copyright (c) 2022-2026 Michael Rosenberg. All rights reserved.
+Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS
+IS&quot; AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>der 0.8.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2020-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>deranged 0.5.9</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2024 Jacob Pratt et al.
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>digest 0.10.7</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2017 Artyom Pavlov
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>digest 0.11.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2017-2025 RustCrypto Developers
+Copyright (c) 2017 Artyom Pavlov
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>ecdsa 0.17.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2026 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>ed25519 3.0.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2026 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>ed25519-dalek 3.0.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2017-2019 isis agora lovecruft. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS
+IS&quot; AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>elliptic-curve 0.14.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2020-2026 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>equivalent 1.0.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016--2023
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>ff 0.14.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2017 Sean Bowe
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>futures 0.3.34</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>futures-channel 0.3.34</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>futures-core 0.3.34</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>futures-executor 0.3.34</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>futures-io 0.3.34</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>futures-sink 0.3.34</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>futures-task 0.3.34</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>futures-util 0.3.34</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Alex Crichton
+Copyright (c) 2017 The Tokio Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>generic-array 0.14.7</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015 Bartłomiej Kamiński
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>getrandom 0.3.4</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2025 The rust-random Project Developers
+Copyright (c) 2014 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>getrandom 0.4.4</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2026 The rust-random Project Developers
+Copyright (c) 2014 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>ghash 0.6.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>gimli, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>group 0.14.0</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>hashbrown 0.17.2</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Amanieu d&apos;Antras
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>hashbrown, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Amanieu d&apos;Antras
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>hkdf 0.13.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015-2018 Vlad Filippov
+Copyright (c) 2018-2021 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>hmac 0.13.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2017 Artyom Pavlov
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>hybrid-array 0.4.16</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2022-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>idevice 0.1.69</string>
+			<key>FooterText</key>
+			<string>Copyright 2026 Jackson Coxson
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>indexmap 2.15.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016--2017
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>inout 0.2.6</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2022-2025 The RustCrypto Project Developers
+Copyright (c) 2022 Artyom Pavlov
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>itoa 1.0.19</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>jktcp 0.1.8</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2026 Jackson Coxson
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>libc 0.2.192</string>
+			<key>FooterText</key>
+			<string>Copyright (c) The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>libc, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>md-5 0.10.6</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2006-2009 Graydon Hoare
+Copyright (c) 2009-2013 Mozilla Foundation
+Copyright (c) 2016 Artyom Pavlov
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>memchr 2.8.4</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015 Andrew Gallant
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>memchr, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015 Andrew Gallant
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>memoffset 0.9.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2017 Gilad Naaman
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>miniz_oxide, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright 2013-2014 RAD Game Tools and Valve Software
+Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
+Copyright (c) 2017 Frommi
+Copyright (c) 2017-2024 oyvindln
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>mio 1.2.6</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 Carl Lerche and other MIO contributors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>nix 0.31.4</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015 Carl Lerche + nix-rust Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>num-conv 0.2.2</string>
+			<key>FooterText</key>
+			<string>Copyright (c) Jacob Pratt
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>num-traits 0.2.19</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>object, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015 The Gimli Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>once_cell 1.21.4</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>p256 0.14.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2020-2026 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>p384 0.14.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2020-2021 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>pem-rfc7468 1.0.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2021-2025 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>pin-project-lite 0.2.19</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>pkcs1 0.8.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2021-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>pkcs8 0.11.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2020-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>plist 1.11.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015 Edward Barnard
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>plist-macro 0.1.6</string>
+			<key>FooterText</key>
+			<string>Copyright (c) Jackson Coxson
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>poly1305 0.9.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2015-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>polyval 0.7.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>powerfmt 0.2.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2023 Jacob Pratt et al.
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>ppv-lite86 0.2.21</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019 The CryptoCorrosion Contributors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>primefield 0.14.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2024-2026 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>primeorder 0.14.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2020-2023 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>quick-xml 0.42.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Johann Tuffe
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rand 0.10.5</string>
+			<key>FooterText</key>
+			<string>Copyright 2018 Developers of the Rand project
+Copyright (c) 2014 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rand 0.9.5</string>
+			<key>FooterText</key>
+			<string>Copyright 2018 Developers of the Rand project
+Copyright (c) 2014 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rand_chacha 0.9.0</string>
+			<key>FooterText</key>
+			<string>Copyright 2018 Developers of the Rand project
+Copyright (c) 2014 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rand_core 0.10.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2026 The Rand Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rand_core 0.9.5</string>
+			<key>FooterText</key>
+			<string>Copyright 2018 Developers of the Rand project
+Copyright (c) 2014 The Rust Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rfc6979 0.6.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2026 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rsa 0.10.0</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rustc-demangle, in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 Alex Crichton
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rustls 0.23.49</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016 Joseph Birr-Pixton
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rustls-pki-types 1.16.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2023 Dirkjan Ochtman
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rustls-rustcrypto 0.1.0-pre.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2023-2026 Steve Fan, ctz
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>rustls-webpki 0.103.17</string>
+			<key>FooterText</key>
+			<string>Except as otherwise noted, this project is licensed under the following
+(ISC-style) terms:
+
+Copyright 2015 Brian Smith.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot; AND THE AUTHORS DISCLAIM ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The files under third-party/chromium are licensed as described in
+third-party/chromium/LICENSE.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>sec1 0.8.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2021-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>serde 1.0.230</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>serde_core 1.0.230</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>serde_json 1.0.157</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>sha2 0.11.3</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016-2026 The RustCrypto Project Developers
+Copyright (c) 2016 Artyom Pavlov
+Copyright (c) 2009-2013 Mozilla Foundation
+Copyright (c) 2006-2009 Graydon Hoare
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>signature 3.0.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2026 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>slab 0.4.12</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019 Carl Lerche
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>socket2 0.6.7</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 Alex Crichton
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>spki 0.8.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2021-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>subtle 2.6.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
+Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS
+IS&quot; AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>thiserror 2.0.27</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>time 0.3.55</string>
+			<key>FooterText</key>
+			<string>Copyright (c) Jacob Pratt et al.
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>time-core 0.1.9</string>
+			<key>FooterText</key>
+			<string>Copyright (c) Jacob Pratt et al.
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>tokio 1.55.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) Tokio Contributors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>tokio-rustls 0.26.6</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2017 quininer kel
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>tracing 0.1.45</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019 Tokio Contributors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>tracing-core 0.1.37</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019 Tokio Contributors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>typenum 1.20.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 Paho Lurie-Gregg
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>universal-hash 0.6.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2019-2025 RustCrypto Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>untrusted 0.9.0</string>
+			<key>FooterText</key>
+			<string>// Copyright 2015-2016 Brian Smith.
+//
+// Permission to use, copy, modify, and/or distribute this software for any
+// purpose with or without fee is hereby granted, provided that the above
+// copyright notice and this permission notice appear in all copies.
+//
+// THE SOFTWARE IS PROVIDED &quot;AS IS&quot; AND THE AUTHORS DISCLAIM ALL WARRANTIES
+// WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+// MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR
+// ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+// WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+// ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+// OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>uuid 1.30.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2014 The Rust Project Developers
+Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>webpki-roots 1.0.12</string>
+			<key>FooterText</key>
+			<string># Community Data License Agreement - Permissive - Version 2.0
+
+This is the Community Data License Agreement - Permissive, Version
+2.0 (the &quot;agreement&quot;). Data Provider(s) and Data Recipient(s) agree
+as follows:
+
+## 1. Provision of the Data
+
+1.1. A Data Recipient may use, modify, and share the Data made
+available by Data Provider(s) under this agreement if that Data
+Recipient follows the terms of this agreement.
+
+1.2. This agreement does not impose any restriction on a Data
+Recipient&apos;s use, modification, or sharing of any portions of the
+Data that are in the public domain or that may be used, modified,
+or shared under any other legal exception or limitation.
+
+## 2. Conditions for Sharing Data
+
+2.1. A Data Recipient may share Data, with or without modifications, so
+long as the Data Recipient makes available the text of this agreement
+with the shared Data.
+
+## 3. No Restrictions on Results
+
+3.1. This agreement does not impose any restriction or obligations
+with respect to the use, modification, or sharing of Results.
+
+## 4. No Warranty; Limitation of Liability
+
+4.1. All Data Recipients receive the Data subject to the following
+terms:
+
+THE DATA IS PROVIDED ON AN &quot;AS IS&quot; BASIS, WITHOUT REPRESENTATIONS,
+WARRANTIES OR CONDITIONS OF ANY KIND, EITHER EXPRESS OR IMPLIED
+INCLUDING, WITHOUT LIMITATION, ANY WARRANTIES OR CONDITIONS OF TITLE,
+NON-INFRINGEMENT, MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+
+NO DATA PROVIDER SHALL HAVE ANY LIABILITY FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING
+WITHOUT LIMITATION LOST PROFITS), HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE DATA OR RESULTS,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+## 5. Definitions
+
+5.1. &quot;Data&quot; means the material received by a Data Recipient under
+this agreement.
+
+5.2. &quot;Data Provider&quot; means any person who is the source of Data
+provided under this agreement and in reliance on a Data Recipient&apos;s
+agreement to its terms.
+
+5.3. &quot;Data Recipient&quot; means any person who receives Data directly
+or indirectly from a Data Provider and agrees to the terms of this
+agreement.
+
+5.4. &quot;Results&quot; means any outcome obtained by computational analysis
+of Data, including for example machine learning models and models&apos;
+insights.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>wnaf 0.14.1</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2026 RustCrypto Developers
+Copyright (c) 2018-2025 `group` crate developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>x25519-dalek 3.0.0</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2017-2021 isis agora lovecruft. All rights reserved.
+Copyright (c) 2019-2021 DebugSteven. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS
+IS&quot; AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>zerocopy 0.8.66</string>
+			<key>FooterText</key>
+			<string>Copyright 2023 The Fuchsia Authors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>zeroize 1.9.2</string>
+			<key>FooterText</key>
+			<string>Copyright (c) 2018-2026 The RustCrypto Project Developers
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>zmij 1.0.23</string>
+			<key>FooterText</key>
+			<string>MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>Copyright (c) The Rust Project Contributors
+MIT License, see the end of this page.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>Unicode data in the Rust Standard Library</string>
+			<key>FooterText</key>
+			<string>UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2024 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the &quot;Data Files&quot;) or
+software and any associated documentation (the &quot;Software&quot;) to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>MIT License</string>
+			<key>FooterText</key>
+			<string>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the &quot;Software&quot;), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</string>
+		</dict>
+	</array>
+</dict>
+</plist>
