@@ -1,11 +1,12 @@
-# Builds PearPort with Xcode and runs the tests on a Mac. Signing and installing need an iPhone
-# and an Apple account, so they aren't part of it.
+# Builds PearPort with Xcode on a Mac, runs the tests and keeps the app as PearPort.ipa. The file
+# isn't signed: everybody signs it with their own Apple account to install it.
 name: Build on macOS
 
 on:
   push:
-    branches: [main]
+    paths-ignore: [README.md, docs/**]
   pull_request:
+    paths-ignore: [README.md, docs/**]
   workflow_dispatch:
 
 permissions:
@@ -25,8 +26,9 @@ jobs:
 
       - name: Build the app
         run: >
-          xcodebuild build -project PearPort.xcodeproj -scheme PearPort
-          -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO
+          xcodebuild build -project PearPort.xcodeproj -scheme PearPort -configuration Release
+          -destination generic/platform=iOS -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO PRODUCT_BUNDLE_IDENTIFIER=io.github.kodefabrik.pearport
 
       - name: Test the Swift code
         working-directory: PearPortKit
@@ -35,3 +37,16 @@ jobs:
       - name: Test the Rust code
         working-directory: core
         run: cargo test --locked --lib
+
+      - name: Pack the app
+        run: |
+          mkdir build/Payload
+          cp -R build/Build/Products/Release-iphoneos/PearPort.app build/Payload/
+          cd build
+          zip --quiet --recurse-paths --symlinks PearPort.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/PearPort.ipa
+          archive: false
+          if-no-files-found: error
