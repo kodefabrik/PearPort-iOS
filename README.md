@@ -98,21 +98,21 @@ PearPort has one of the most complex route systems of any location app:
 
 3. On the iPhone, turn on **Settings > Privacy & Security > Developer Mode** and restart it. Then trust your account in **Settings > General > VPN & Device Management**.
 
-4. Install Apple's **developer image**.
+4. Install Apple's **developer image**. This needs [Python](https://www.python.org/downloads/) 3.9 or newer.
 
    **Windows**
    ```
-   winget install astral-sh.uv
+   py -m venv pearport
+   pearport\Scripts\pip install pymobiledevice3
+   pearport\Scripts\pymobiledevice3 mounter auto-mount
    ```
-   **macOS**
+   **macOS and Linux**
    ```
-   curl -LsSf https://astral.sh/uv/install.sh | sh
+   python3 -m venv pearport
+   pearport/bin/pip install pymobiledevice3
+   pearport/bin/pymobiledevice3 mounter auto-mount
    ```
-   **Then, in a new terminal window**
-   ```
-   uvx pymobiledevice3 mounter auto-mount
-   ```
-   The image contains the service that sets the location. `uvx` is part of [uv](https://docs.astral.sh/uv/).
+   The image contains the service that sets the location. [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) installs it.
 
 5. Unplug the cable, open PearPort and touch and hold the map.
 
