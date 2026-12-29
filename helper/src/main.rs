@@ -19,6 +19,8 @@ const CONNECT_LIMIT: Duration = Duration::from_secs(30);
 /// Includes a request to Apple and copying 20 MB.
 const INSTALL_LIMIT: Duration = Duration::from_secs(180);
 
+const SILENT: &str = "The iPhone doesn't answer. Unlock it and start PearPort Helper again.";
+
 type Outcome<T> = Result<T, Box<dyn Error>>;
 
 #[tokio::main(flavor = "current_thread")]
@@ -43,7 +45,7 @@ async fn main() {
 
 async fn run() -> Outcome<()> {
     let iphone = iphone::find().await?;
-    if timeout(CONNECT_LIMIT, connect(&iphone)).await??.is_done().await? {
+    if connect(&iphone).await?.is_done().await? {
         println!("The developer image is already installed.");
         return Ok(());
     }
@@ -52,14 +54,15 @@ async fn run() -> Outcome<()> {
 
     println!("Installing it. Leave the iPhone connected...");
     // A new connection, because the download can take long.
-    let mut installer = timeout(CONNECT_LIMIT, connect(&iphone)).await??;
-    timeout(INSTALL_LIMIT, installer.install(&assets)).await??;
+    let mut installer = connect(&iphone).await?;
+    timeout(INSTALL_LIMIT, installer.install(&assets)).await.map_err(|_| SILENT)??;
     println!("The developer image is installed.");
     Ok(())
 }
 
 async fn connect(iphone: &dyn IdeviceProvider) -> Outcome<Installer> {
-    Ok(Installer::connect(CoreDeviceProxy::connect(iphone).await?).await?)
+    let work = async { Installer::connect(CoreDeviceProxy::connect(iphone).await?).await };
+    Ok(timeout(CONNECT_LIMIT, work).await.map_err(|_| SILENT)??)
 }
 
 /// An error with its causes. The libraries leave those out of their own texts.
